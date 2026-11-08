@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Datos de la empresa: nunca al repo
+data/
+*.xlsx
+*.csv
+!examples/*.csv
+
+# Licencias y credenciales
+*.lic
+.env
