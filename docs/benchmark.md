@@ -40,7 +40,7 @@ generado por `benchmarks/summarize.py` a partir de los CSV de métricas.
 |---|---|---|
 | Baselines | `Naive`, `SNaive`, `Naive2` | `Naive2` reimplementado desde el código de referencia de M4 |
 | Estadísticos (statsforecast) | `ETS`, `Theta`, `ARIMA` | Automáticos. Con periodo > 24 o estacionalidad múltiple, `ETS` es MSTL + tendencia ETS. ARIMA solo con m ≤ 12 (con m = 24 tarda ~27 s por serie) |
-| Este repo | `SSA-2021` | Método original corregido: Page + SARIMA por componente (solo banco curado) |
+| Este repo | `SSA-2021` | Método original corregido: Page + SARIMA por componente (banco curado; M4 en [`idea_achate.md`](idea_achate.md)) |
 | | `Page-SVD` | Page + regresión de rango k (Agarwal, Alomar & Shah) |
 | | `Hankel-Reg` | Hankel + regresión de rango k |
 | | `SSA` | Hankel + recurrencia lineal (R-forecasting) |
@@ -72,6 +72,7 @@ estacional es un rival difícil y SSA queda tercero.*
 | Método | sMAPE | MASE | OWA |
 |---|---|---|---|
 | **Hankel-Reg** | **11,340** | **0,876** | **0,491** |
+| SSA-2021 ¹ | 11,634 | 0,910 | 0,506 |
 | SSA | 12,449 | 1,000 | 0,547 |
 | SNaive | 13,912 | 1,193 | 0,628 |
 | Comb(ETS,Theta,SSA) | 13,647 | 1,390 | 0,661 |
@@ -80,6 +81,11 @@ estacional es un rival difícil y SSA queda tercero.*
 | Comb(ETS,Theta) | 16,645 | 1,854 | 0,840 |
 | Naive2 | 18,383 | 2,395 | 1,000 |
 | Theta | 18,156 | 2,456 | 1,007 |
+
+¹ El método 2021 corregido se corrió en M4 después, en el experimento de
+[`idea_achate.md`](idea_achate.md), con los mismos splits. En Weekly
+obtiene OWA 1,215 y en Monthly 0,991 (con el mejor sMAPE de esa tabla,
+11,844).
 
 Contexto publicado (OWA Hourly, misma replicación): ganador de M4
 (Smyl) **0,440**, segundo lugar 0,484, ARIMA 0,577, mejor método de

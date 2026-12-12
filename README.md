@@ -20,13 +20,15 @@ banco curado, no en las mensuales.**
 
 | Suite | Mejor variante SVD | Referencia fuerte | Lectura |
 |---|---|---|---|
-| M4 Hourly (414) | Hankel-Reg, OWA **0,491** | ARIMA 0,577 · ganador M4 0,440 | SVD gana con claridad |
+| M4 Hourly (414) | Hankel-Reg, OWA **0,491** · método 2021 corregido, **0,506** | ARIMA 0,577 · ganador M4 0,440 | SVD gana con claridad |
 | M4 Weekly (359) | Comb(ETS,Theta,SSA), OWA **0,867** | ARIMA 0,868 | Aporta como miembro de combinación |
 | M4 Monthly (599) | Hankel-Reg, OWA 0,981 | ARIMA 0,868 · Theta 0,890 | Pierde: pocos ciclos por serie |
 | Retail AU (133 series) | mSSA-Hankel, 0,93× naive estacional | ETS 0,84× | El panel mejora mucho a SSA univariado, no alcanza a ETS |
 | Banco curado (13) | Comb(ETS,Theta,SSA), 0,89× Theta | ARIMA 0,85× | Depende de la propiedad de cada serie |
 
 Detalle, figuras y animaciones en [`docs/benchmark.md`](docs/benchmark.md).
+La idea del "achate" de 2021 (pronosticar con norma 1 y ortogonalidad),
+desarrollada y evaluada, en [`docs/idea_achate.md`](docs/idea_achate.md).
 Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_series.md).
 
 ## Estructura
@@ -38,18 +40,22 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── denoising.py        # Denoising DWT (umbral universal / pasa-bajos)
 │   ├── forecasting.py      # 2021 corregido, SSA (auto), regresión Page/Hankel, mSSA
 │   ├── evaluation.py       # MASE, sMAPE, OWA, Naive2 (M4), backtesting rolling-origin
-│   └── datasets.py         # Banco curado, M4 y panel retail (descarga + caché)
+│   ├── datasets.py         # Banco curado, M4 y panel retail (descarga + caché)
+│   └── experimental.py     # Idea del achate (norma 1 + ortogonalidad, Procrustes)
 ├── benchmarks/
 │   ├── run_benchmark.py    # curated | m4 --freq ... | retail
 │   ├── make_figures.py     # PNG y GIF de docs/img/
 │   ├── summarize.py        # tablas markdown desde los CSV
+│   ├── run_achate.py       # experimento del achate (mismos cortes)
+│   ├── achate_oracle.py    # prueba de oráculo de la idea
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
 ├── examples/demo.py        # Pipeline end-to-end con datos sintéticos
-├── tests/test_basic.py     # Tests de sanidad (15)
+├── tests/test_basic.py     # Tests de sanidad (18)
 ├── notebooks/legacy/       # Notebooks originales 2021 (ver su README)
 └── docs/
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)
     ├── benchmark.md                # Protocolo y resultados
+    ├── idea_achate.md              # La idea de 2021, desarrollada y evaluada
     ├── metodologia.md              # El método explicado
     ├── hallazgos_revision_2026.md  # Errores encontrados al retomar
     ├── roadmap.md                  # Trabajo pendiente

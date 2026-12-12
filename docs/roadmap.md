@@ -27,6 +27,13 @@ benchmark público (`benchmark.md`).
 - [ ] Probar SSA vectorial (V-forecasting) y la variante de regresión con
       regularización ridge en vez de truncación dura.
 
+- [x] Idea del achate (2021) desarrollada y evaluada (`idea_achate.md`):
+      funciona para k = 1, falla para k ≥ 2 por filtración del subespacio,
+      no por flips.
+- [ ] Probar `SSA-2021` y `Achate-k1` como miembros de una combinación.
+- [ ] Selección automática de `w`, `k` y orden SARIMA para `SSA-2021`
+      (hoy fijos), dado su buen resultado en M4 Hourly.
+
 ## P2 — Extensión natural del enfoque
 - [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail
       gana al SSA univariado en 81% de las series, pero no a ETS.

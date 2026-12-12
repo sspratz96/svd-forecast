@@ -542,6 +542,78 @@ ALL.update({"m4_owa": fig_m4_owa, "m4_where": fig_m4_where, "m4_examples": fig_m
             "retail": fig_retail})
 
 
+def anim_achate(series="a10", w=12, t0=5):
+    """La idea del achate: u1 se angosta para dar cabida al ciclo nuevo; u_j (j>=2) puede voltearse."""
+    from svdforecast.experimental import procrustes_rotation
+
+    X = segment_embed(D.load(series), w)
+    T = len(X)
+    raw, ali = {}, {}
+    prev = None
+    for t in range(t0, T + 1):
+        u, _, _ = np.linalg.svd(X[:t], full_matrices=False)
+        u = u[:, :3].copy()
+        if u[:, 0].sum() < 0:  # u1: signo positivo (datos positivos)
+            u[:, 0] *= -1
+        raw[t] = u.copy()
+        a = u.copy()
+        if prev is not None:
+            a = a @ procrustes_rotation(prev, a[: t - 1])
+        ali[t] = a
+        prev = a
+    flips = {t: [np.dot(raw[t][: t - 1, j], raw[t - 1][:, j]) < 0 for j in range(3)] for t in range(t0 + 1, T + 1)}
+    j = 1 + int(np.argmax([sum(f[jj] for f in flips.values()) for jj in (1, 2)]))
+    sub = 8
+    frames = [(t, s_) for t in range(t0 + 1, T + 1) for s_ in range(1, sub + 1)] + [(T, sub)] * 10
+
+    fig = plt.figure(figsize=(10, 6.4))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.25, 1], hspace=0.5, wspace=0.18)
+    a0 = fig.add_subplot(gs[0, :])
+    a1 = fig.add_subplot(gs[1, 0])
+    a2 = fig.add_subplot(gs[1, 1], sharey=a1)
+    lim1 = max(np.abs(raw[t][:, 0]).max() for t in raw) * 1.15
+    limj = max(np.abs(raw[t][:, j]).max() for t in raw) * 1.15
+    sup = fig.suptitle("", x=0.07, ha="left", fontsize=12, fontweight="bold", color=INK)
+
+    def bars(ax, old, new, s_, color, ylim, title, newcolor=ORANGE):
+        ax.clear()
+        n = len(new)
+        lam = s_ / sub
+        ys = np.r_[(1 - lam) * old + lam * new[:-1], lam * new[-1]]
+        ax.bar(np.arange(n - 1), ys[:-1], color=color, width=0.75)
+        ax.bar([n - 1], [ys[-1]], color=newcolor, width=0.75)
+        ax.plot(np.arange(n - 1), old, "_", color=INK, ms=9, mew=1.2)
+        ax.axhline(0, color=AXIS, lw=0.8)
+        ax.set_xlim(-0.8, T - 0.2)
+        ax.set_ylim(-ylim if ylim else None, ylim)
+        ax.set_title(title, fontsize=10.5)
+        ax.set_xticks([])
+        ax.grid(axis="x", visible=False)
+
+    def update(fr):
+        t, s_ = fr
+        c = np.linalg.norm(raw[t][: t - 1, 0])
+        aa = raw[t][t - 1, 0]
+        bars(a0, raw[t - 1][:, 0], raw[t][:, 0], s_, BLUE, lim1,
+             f"u₁ (forma dominante) · marca negra = valor antes de agregar el ciclo\n"
+             f"achate c = {c:.4f}   ·   entrada nueva a = {aa:.3f}   ·   c² + a² = {c * c + aa * aa:.6f}")
+        a0.set_ylim(0, lim1)
+        fl = flips[t][j]
+        old_raw = raw[t - 1][:, j]
+        bars(a1, old_raw, raw[t][:, j], s_, RED if fl else MUTED, limj,
+             f"u{'₂₃'[j - 1]} sin alinear" + ("  ·  ¡flip!" if fl else ""))
+        bars(a2, ali[t - 1][:, j], ali[t][:, j], s_, VIOLET, limj, f"u{'₂₃'[j - 1]} alineado (Procrustes)")
+        sup.set_text(f"La idea del achate · {series}, ciclos de {w} meses · se agrega el ciclo {t} de {T}")
+        return []
+
+    anim = FuncAnimation(fig, update, frames=frames, blit=False)
+    _save_gif(anim, "achate.gif", fps=12)
+    print("   flips en u%d sin alinear:" % (j + 1), sum(f[j] for f in flips.values()), "de", len(flips), "pasos")
+
+
+ALL["achate"] = anim_achate
+
+
 if __name__ == "__main__":
     names = sys.argv[1:] or list(ALL)
     for n in names:

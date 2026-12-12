@@ -121,6 +121,54 @@ def retail():
         print(f"- {m} fold {f}: {v}")
 
 
+
+
+ACHATE = ["SSA-2021", "Achate-k1", "Achate-k3", "Achate-k3-Procrustes"]
+
+
+def achate():
+    """Experimento del achate: mismas series y cortes que el benchmark principal."""
+    print("# Experimento: idea del achate (generado por benchmarks/summarize.py achate)\n")
+    a = pd.read_csv(RES / "achate_curated_metrics.csv")
+    t = a.pivot_table(index="series", columns="method", values="mase", aggfunc="mean")[ACHATE]
+    base = curated_table()
+    # consistencia: el SSA-2021 de este experimento debe coincidir con el del benchmark
+    diff = float(np.nanmax(np.abs(t["SSA-2021"] - base["SSA-2021"])))
+    print(f"Chequeo: máx. diferencia SSA-2021 vs benchmark principal = {diff:.2e}\n")
+    rel = t.div(base["Theta"], axis=0)
+    rel["SNaive/Theta"] = base["SNaive"] / base["Theta"]
+    print("## Banco curado: MASE relativo a Theta\n")
+    print(md(rel))
+    g = rel.apply(_geo)
+    print("\nMedia geométrica: " + ", ".join(f"{k} {v:.3f}" for k, v in g.items()))
+    for s, title in M4_SUITES:
+        f = RES / f"achate_{s}_metrics.csv"
+        if not f.exists():
+            continue
+        d = pd.concat([pd.read_csv(RES / f"{s}_metrics.csv"), pd.read_csv(f)])
+        gg = d.groupby("method")[["smape", "mase"]].mean()
+        gg["owa"] = 0.5 * (gg.smape / gg.loc["Naive2", "smape"] + gg.mase / gg.loc["Naive2", "mase"])
+        ach = pd.read_csv(f)
+        gg["fallback_%"] = 100 * ach.groupby("method").params.apply(lambda p: p.str.contains("fallback", na=False).mean())
+        gg["flips_por_serie"] = ach.groupby("method").params.apply(
+            lambda p: np.mean([json.loads(x).get("flips", 0) for x in p if isinstance(x, str) and x.startswith("{")]))
+        keep = ["Naive2", "SNaive", "ETS", "Theta", "SSA", "Hankel-Reg"] + ACHATE
+        gg = gg.loc[[m for m in keep if m in gg.index]].sort_values("owa")
+        gg.index.name = "método"
+        print(f"\n## M4 {title}\n")
+        print(md(gg, "{:.3f}"))
+        tt = d.pivot_table(index="series", columns="method", values="mase")
+        for x, y in [("Achate-k1", "SSA-2021"), ("Achate-k1", "SNaive"), ("SSA-2021", "SNaive"),
+                     ("Achate-k3-Procrustes", "Achate-k3")]:
+            if x in tt and y in tt:
+                print(f"- {x} gana a {y} en {100 * (tt[x] < tt[y]).mean():.1f}% de las series")
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "achate":
+    achate()
+    sys.exit(0)
+
+
 if __name__ == "__main__":
     print("# Resumen de resultados (generado por benchmarks/summarize.py)\n")
     curated()

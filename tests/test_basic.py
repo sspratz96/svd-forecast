@@ -170,3 +170,38 @@ def test_divergent_forecast_falls_back_to_naive2():
     f, p = _refit(y, 12, 12, [("none", 24, 2)], explode, return_params=True)
     assert p == {"fallback": "naive2"}
     np.testing.assert_allclose(f, naive2(y, 12, 12))
+
+
+# ------------------------------------------------------- experimental: achate
+
+from svdforecast.experimental import (  # noqa: E402
+    achate_forecast,
+    achate_track,
+    procrustes_rotation,
+)
+
+
+def test_achate_identity_norm_one():
+    """La deformación medida cumple Gᵀ G + g gᵀ = I (sin truncar, k = w)."""
+    X = segment_embed(_signal(600, tau=12, sigma=1.0) + 50, 12)
+    tr = achate_track(X, k=12, q=3, align=False)
+    for (_, G), g in zip(tr["Gs"], tr["gs"]):
+        np.testing.assert_allclose(G.T @ G + np.outer(g, g), np.eye(12), atol=1e-8)
+
+
+def test_procrustes_undoes_flip_and_rotation():
+    rng = np.random.default_rng(0)
+    U, _ = np.linalg.qr(rng.normal(size=(30, 3)))
+    Q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+    Q[:, 0] *= -1  # flip + rotación
+    R = procrustes_rotation(U, U @ Q)
+    np.testing.assert_allclose(U @ Q @ R, U, atol=1e-10)
+
+
+def test_achate_reproduces_stable_cycle():
+    t = np.arange(12 * 40)
+    y = 100 + 10 * np.sin(2 * np.pi * t / 12)  # ciclo idéntico: rango 1
+    for k, align in [(1, True), (1, False)]:
+        f, p = achate_forecast(y[:-12], w=12, k=k, h=12, align=align, return_params=True)
+        assert "fallback" not in p
+        assert np.max(np.abs(f - y[-12:]) / y[-12:]) < 0.02
