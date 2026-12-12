@@ -174,6 +174,53 @@ def achate():
                 print(f"- {x} gana a {y} en {100 * (tt[x] < tt[y]).mean():.1f}% de las series")
 
 
+def auto2021():
+    """Método 2021 con selección automática vs fijo, y como miembro de combinación."""
+    print("# Método 2021 automático (generado por benchmarks/summarize.py auto2021)\n")
+    a = pd.read_csv(RES / "auto2021_curated_metrics.csv")
+    t = pd.concat([curated_table(), a.pivot_table(index="series", columns="method", values="mase", aggfunc="mean")], axis=1)
+    cols = ["SSA-2021", "SSA-2021-auto", "Comb(ETS,Theta)", "Comb(ETS,Theta,SSA)", "Comb(ETS,Theta,SSA-2021-auto)", "ARIMA"]
+    rel = t[cols].div(t["Theta"], axis=0)
+    print("## Banco curado: MASE relativo a Theta\n")
+    print(md(rel))
+    print("\nMedia geométrica (13 series; ARIMA solo 10): " + ", ".join(f"{k} {v:.3f}" for k, v in rel.apply(_geo).items()))
+    for s_, title in M4_SUITES:
+        f = RES / f"auto2021_{s_}_metrics.csv"
+        if not f.exists():
+            continue
+        parts = [pd.read_csv(RES / f"{s_}_metrics.csv"), pd.read_csv(f)]
+        if (RES / f"achate_{s_}_metrics.csv").exists():
+            ach = pd.read_csv(RES / f"achate_{s_}_metrics.csv")
+            parts.append(ach[ach.method == "SSA-2021"])
+        d = pd.concat(parts)
+        gg = d.groupby("method")[["smape", "mase"]].mean()
+        gg["owa"] = 0.5 * (gg.smape / gg.loc["Naive2", "smape"] + gg.mase / gg.loc["Naive2", "mase"])
+        keep = ["Naive2", "SNaive", "ETS", "Theta", "ARIMA", "SSA", "Hankel-Reg", "SSA-2021", "SSA-2021-auto",
+                "Comb(ETS,Theta)", "Comb(ETS,Theta,SSA)", "Comb(ETS,Theta,SSA-2021-auto)"]
+        gg = gg.loc[[m for m in keep if m in gg.index]].sort_values("owa")
+        gg.index.name = "método"
+        print(f"\n## M4 {title}\n")
+        print(md(gg))
+        tt = d.pivot_table(index="series", columns="method", values="mase")
+        for x, y in [("SSA-2021-auto", "SSA-2021"), ("SSA-2021-auto", "SNaive"), ("SSA-2021-auto", "Hankel-Reg"),
+                     ("Comb(ETS,Theta,SSA-2021-auto)", "Comb(ETS,Theta)")]:
+            if x in tt and y in tt:
+                print(f"- {x} gana a {y} en {100 * (tt[x] < tt[y]).mean():.1f}% de las series")
+        p = pd.read_csv(f)
+        p = p[p.method == "SSA-2021-auto"].params.apply(json.loads)
+        fb = np.mean(["fallback" in x for x in p])
+        ok = [x for x in p if "fallback" not in x]
+        ws = pd.Series([x["w"] for x in ok]).value_counts(normalize=True).round(2).to_dict()
+        kk = pd.Series([x["k"] for x in ok]).value_counts(normalize=True).sort_index().round(2).to_dict()
+        oo = pd.Series([str(tuple(x["order"])) for x in ok]).value_counts(normalize=True).round(2).to_dict()
+        print(f"- respaldo Naive2: {100 * fb:.1f}% · w elegido: {ws} · k: {kk} · orden: {oo}")
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "auto2021":
+    auto2021()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "achate":
     achate()
     sys.exit(0)

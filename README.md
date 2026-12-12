@@ -20,7 +20,7 @@ banco curado, no en las mensuales.**
 
 | Suite | Mejor variante SVD | Referencia fuerte | Lectura |
 |---|---|---|---|
-| M4 Hourly (414) | Hankel-Reg, OWA **0,491** · método 2021 corregido, **0,506** | ARIMA 0,577 · ganador M4 0,440 | SVD gana con claridad |
+| M4 Hourly (414) | Hankel-Reg, OWA **0,491** · método 2021: **0,506** fijo, **0,500** automático | ARIMA 0,577 · ganador M4 0,440 | SVD gana con claridad |
 | M4 Weekly (359) | Comb(ETS,Theta,SSA), OWA **0,867** | ARIMA 0,868 | Aporta como miembro de combinación |
 | M4 Monthly (599) | Hankel-Reg, OWA 0,981 | ARIMA 0,868 · Theta 0,890 | Pierde: pocos ciclos por serie |
 | Retail AU (133 series) | mSSA-Hankel, 0,93× naive estacional | ETS 0,84× | El panel mejora mucho a SSA univariado, no alcanza a ETS |
@@ -49,11 +49,12 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── make_figures.py     # PNG y GIF de docs/img/
 │   ├── summarize.py        # tablas markdown desde los CSV
 │   ├── run_achate.py       # experimento del achate (mismos cortes)
+│   ├── run_ssa2021_auto.py # método 2021 con selección automática
 │   ├── achate_oracle.py    # pruebas de oráculo de la idea
 │   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
 ├── examples/demo.py        # Pipeline end-to-end con datos sintéticos
-├── tests/test_basic.py     # Tests de sanidad (21)
+├── tests/test_basic.py     # Tests de sanidad (22)
 ├── notebooks/legacy/       # Notebooks originales 2021 (ver su README)
 └── docs/
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)

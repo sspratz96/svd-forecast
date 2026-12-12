@@ -33,8 +33,11 @@ benchmark público (`benchmark.md`).
 - [x] Pronosticar el reparto βⱼ con SARIMA: converge a `SSA-2021`
       (OWA Hourly 0,520 vs 0,506; razón mediana por serie 1,01).
 - [ ] Probar `SSA-2021` y `Achate-k1` como miembros de una combinación.
-- [ ] Selección automática de `w`, `k` y orden SARIMA para `SSA-2021`
-      (hoy fijos), dado su buen resultado en M4 Hourly.
+- [x] Selección automática de `w`, `k` y orden SARIMA para `SSA-2021`
+      (`segment_svd_auto_forecast`): mejora poco en Hourly (0,500), empeora
+      en series cortas. La configuración fija queda como default.
+- [ ] Promediar las 3 mejores configuraciones de `SSA-2021` en vez de
+      elegir una (más robusto que la selección con pocos ciclos).
 
 ## P2 — Extensión natural del enfoque
 - [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail

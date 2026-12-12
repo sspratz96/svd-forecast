@@ -225,9 +225,50 @@ condiciones que favorecen al método.
 
 ---
 
-## 5. Recomendación
+## 5. El método 2021 con selección automática
 
-**Usar `page_auto_forecast(..., embedding="hankel")` como pronosticador
+`segment_svd_auto_forecast` elige la ventana `w` (periodo, 2× periodo u
+horizonte), `k` (1 a 5) y el orden SARIMA ((1,1,1), (0,1,1) o (0,1,0))
+por MAE en las dos últimas ventanas del entrenamiento. Para varios ciclos
+proyecta varios pasos de cada columna de U, en vez de re-descomponer.
+Exige al menos 8 ciclos; con menos, usa Naive2. Cifras de
+[`summary_auto2021.md`](../benchmarks/results/summary_auto2021.md).
+
+| Método | M4 Hourly | M4 Weekly | M4 Monthly | Curado (vs Theta) |
+|---|---|---|---|---|
+| SSA-2021 (fijo: w = periodo, k = 3, (1,1,1)) | 0,506 | 1,215 | **0,991** | **0,966** |
+| SSA-2021-auto | **0,500** | **1,148** | 1,049 | 1,061 |
+| Comb(ETS,Theta) | 0,840 | 0,928 | 0,880 | 0,919 |
+| Comb(ETS,Theta,SSA-2021-auto) | 0,685 | 0,915 | 0,897 | 0,887 |
+| Comb(ETS,Theta,SSA) | **0,661** | **0,867** | 0,889 | **0,877** |
+
+(OWA en M4; media geométrica de MASE relativo a Theta en el curado.)
+
+- **Con series largas la selección ayuda poco pero ayuda**: en Hourly baja
+  de 0,506 a 0,500, gana a la versión fija en 54% de las series y queda
+  prácticamente empatada con `Hankel-Reg` (0,491; gana en 49%). Elige
+  `w` = 24 en 70% de las series y el orden (1,1,1) en 65%: la
+  configuración de 2021 era razonable.
+- **Con series cortas la selección empeora el resultado**: en Monthly
+  (1,049 vs 0,991) y en el banco curado (1,061 vs 0,966). Dos causas: el
+  requisito de 8 ciclos deja 33% de las series Monthly en Naive2, y con
+  pocos ciclos elegir entre 30 configuraciones con dos ventanas de
+  validación sobreajusta. En `lynx`, por ejemplo, la versión fija
+  (0,435×) gana por mucho a la automática (0,967×).
+- **Como miembro de combinación aporta, pero menos que SSA**: mejora a
+  ETS+Theta en Hourly (86% de las series), Weekly y el curado, no en
+  Monthly; en todas las suites queda algo detrás de la combinación con
+  SSA de Hankel.
+
+Conclusión: la configuración fija de 2021 es la mejor opción por defecto;
+la automática solo se justifica con series largas. La alternativa
+natural, no probada, es promediar los pronósticos de las 3 mejores
+configuraciones en lugar de elegir una sola.
+
+## 6. Recomendación
+
+**Usar `page_auto_forecast(..., embedding="hankel")` o el método 2021
+(`segment_svd_forecast_h`, configuración fija) como pronosticador
 principal solo en series diarias u horarias con estacionalidad fuerte y
 estable; en todo lo demás, usar SSA como un miembro más de una
 combinación con ETS y Theta.** Tradeoff principal: la combinación cuesta

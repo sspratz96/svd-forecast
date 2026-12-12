@@ -569,3 +569,96 @@ def mssa_auto_forecast(
         F[:, j] = naive2(Y[:, j], h, m)
     p = {"transform": t, "L": L, "k": k, "fallbacks": len(bad)}
     return (F, p) if return_params else F
+
+
+# ------------------------------------------------ 1b. método 2021 automático
+
+
+def _segment_paths(z: np.ndarray, w: int, ks: list[int], order, n_ahead: int) -> dict:
+    """Pronósticos del método 2021 para varios ``k`` con un solo ajuste por componente.
+
+    Proyecta ``n_ahead`` filas de cada columna de U con SARIMA (multi-paso
+    directo, sin re-descomponer) y reconstruye ``U_k · S_k · V_kᵀ``.
+    """
+    import warnings
+
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+
+    X = segment_embed(z, w)
+    rows = len(X)
+    kmax = min(max(ks), rows - 1, w)
+    u, s, vh = np.linalg.svd(X, full_matrices=False)
+    P = np.zeros((n_ahead, kmax))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for j in range(kmax):
+            res = SARIMAX(u[:, j], order=order, enforce_stationarity=False,
+                          enforce_invertibility=False).fit(disp=False)
+            P[:, j] = res.forecast(steps=n_ahead)
+    out = {}
+    for k in ks:
+        if k <= kmax:
+            out[k] = ((P[:, :k] * s[:k]) @ vh[:k]).ravel()
+    return out
+
+
+SEGMENT_ORDERS = ((1, 1, 1), (0, 1, 1), (0, 1, 0))
+
+
+def segment_svd_auto_forecast(
+    series: np.ndarray,
+    h: int,
+    m: int = 1,
+    w_grid: list[int] | None = None,
+    k_grid: Iterable[int] = (1, 2, 3, 4, 5),
+    orders=SEGMENT_ORDERS,
+    n_windows: int = 2,
+    min_rows: int = 8,
+    return_params: bool = False,
+):
+    """Método 2021 (Page + SARIMA por componente) con selección automática.
+
+    Elige ``w`` (periodo, 2×periodo u horizonte), ``k`` y el orden SARIMA por
+    MAE en las últimas ``n_windows`` ventanas de largo ``h`` del
+    entrenamiento, y reajusta con la serie completa. Exige al menos
+    ``min_rows`` ciclos para ajustar SARIMA.
+    """
+    y = np.asarray(series, dtype=float)
+    ks = list(k_grid)
+    hv = min(h, max(1, len(y) // 4))
+    n_win = max(1, min(n_windows, len(y) // (4 * hv)))
+    n_val = len(y) - hv * n_win
+    if w_grid is None:
+        cand = {h} | ({m, 2 * m} if m > 1 else set())
+        w_grid = sorted(w for w in cand if w >= 2 and n_val // w >= min_rows)
+    errs: dict[tuple, list[float]] = {}
+    for wi in range(n_win):
+        end = len(y) - hv * wi
+        tr, va = y[: end - hv], y[end - hv: end]
+        for w in w_grid:
+            if len(tr) // w < min_rows:
+                continue
+            n_ahead = int(np.ceil(hv / w))
+            for order in orders:
+                try:
+                    paths = _segment_paths(tr, w, ks, order, n_ahead)
+                except (ValueError, np.linalg.LinAlgError):
+                    continue
+                for k, f in paths.items():
+                    f = f[:hv]
+                    if _plausible(f, tr):
+                        errs.setdefault((w, k, order), []).append(float(np.mean(np.abs(f - va))))
+    full = {p: np.mean(e) for p, e in errs.items() if len(e) == n_win}
+    ranked = sorted(full, key=full.get)
+    for i, (w, k, order) in enumerate(ranked[:5]):
+        try:
+            f = _segment_paths(y, w, [k], order, int(np.ceil(h / w)))[k][:h]
+        except (ValueError, np.linalg.LinAlgError):
+            continue
+        if _plausible(f, y):
+            p = {"w": w, "k": k, "order": list(order), "rank": i}
+            return (f, p) if return_params else f
+    from .evaluation import naive2
+
+    f = naive2(y, h, m)
+    return (f, {"fallback": "naive2"}) if return_params else f
