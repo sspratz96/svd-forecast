@@ -15,7 +15,10 @@ público contra el estado del arte.
 > frecuencia. Entregarle a ETS los 3 factores de la matriz de ciclos en vez
 > de la serie horaria baja su error en ~39% y le gana a STL. Con
 > `AR-OLS|svd` se obtiene el mejor OWA del proyecto en M4 Hourly (0,483).
-> En datos mensuales no ayuda. Ver [`docs/transformacion.md`](docs/transformacion.md).
+> Fuera de M4, en series reales de demanda (peatones, llamadas, ventas), el
+> efecto se confirma pero es menor (ETS −14% a −24%), y ahí la versión
+> robusta de la SVD es la mejor. En datos mensuales no ayuda. Ver
+> [`docs/transformacion.md`](docs/transformacion.md).
 >
 > **Actualización (análisis de complejidad):** una regresión lineal común
 > sobre el pasado reciente (AR-OLS), con la misma elección automática de
@@ -69,7 +72,7 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── run_rule_validation.py  # validación pre-registrada fuera de muestra
 │   ├── run_complexity.py   # control de parsimonia AR-OLS
 │   ├── run_transform.py    # etapa 1 del vuelco
-│   ├── run_transform_confirm.py  # confirmación pre-registrada
+│   ├── run_transform_confirm.py  # confirmaciones pre-registradas (M4 y series externas)
 │   ├── achate_oracle.py    # pruebas de oráculo de la idea
 │   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)

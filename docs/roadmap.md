@@ -51,8 +51,11 @@ benchmark público (`benchmark.md`).
 - [x] Vuelco, etapa 1 (`transformacion.md`): la SVD como transformación
       mejora a ETS ~39% en alta frecuencia (confirmado en datos no vistos);
       no ayuda en mensual; la versión robusta no aporta.
-- [ ] Probar la transformación en más series reales de alta frecuencia
-      fuera de M4 (en las 2 eléctricas probadas no ganó).
+- [x] Probar la transformación en series reales de alta frecuencia fuera
+      de M4: se confirma con ETS y ARIMA (efecto menor que en M4).
+- [ ] Pre-registrar y confirmar que la SVD robusta es mejor en series reales
+      de demanda (exploratorio: fue la mejor versión de ETS, Theta y ARIMA en el
+      agregado de las 5 series de demanda).
 - [ ] Etapa 2: diagnóstico SVD para elegir la estructura del modelo
       (tendencia, estacionalidades) frente a la selección por AIC.
 - [ ] Elegir k por datos (hoy fijo en 3) y combinar SVD con STL.

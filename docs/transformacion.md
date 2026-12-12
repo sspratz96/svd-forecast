@@ -3,7 +3,9 @@
 **Conclusión de la etapa 1.** En datos de alta frecuencia, reorganizar la
 serie en ciclos y entregarle al modelo tradicional sus factores SVD mejora
 mucho a ETS (−38% de error en desarrollo, −39% en la confirmación
-pre-registrada) y algo a AR-OLS (~1% a 2%). La mayor parte de la ganancia
+pre-registrada, −14% en series reales fuera de M4) y algo a AR-OLS en M4
+(~1% a 2%; fuera de M4 lo empeora). Se confirmó con tres pre-registros
+sucesivos. La mayor parte de la ganancia
 viene de la representación por ciclos; la compresión SVD agrega ~3% sobre
 las sub-series sin comprimir. En datos mensuales, toda transformación
 empeora, y eso se repitió en una muestra nueva. La SVD robusta no ayudó.
@@ -197,6 +199,41 @@ y AR-OLS (en ARIMA solo se exige ganarle a `stl` y `subseries`, porque su
 versión original no corre con m > 12). Como resultado secundario se
 informa si se mantiene el efecto principal: `ETS|svd` mejor que
 `ETS|original`.
+
+### Resultado de la confirmación externa
+
+Cifras de [`summary_transform_external.md`](../benchmarks/results/summary_transform_external.md).
+El sensor `Birrarung Marr` quedó excluido por la regla de huecos (sus 14
+orígenes tienen huecos de más de 3 horas); quedan 106 pronósticos en 8
+series.
+
+| Modelo (OWA) | Original | STL | Sub-series | **SVD** | SVD robusta |
+|---|---|---|---|---|---|
+| ETS | 0,884 | 0,857 | 0,816 | 0,758 | **0,748** |
+| Theta | 0,912 | 0,863 | 0,793 | 0,741 | **0,734** |
+| ARIMA | (0,679) ³ | 0,864 | 0,714 | **0,690** | **0,690** |
+| AR-OLS | **0,733** | 0,843 | 0,850 | 0,799 | 0,864 |
+
+³ ARIMA sobre la serie original solo corre con m ≤ 12, es decir, solo en
+`pizzaplace`; esa cifra no es comparable con el resto de la fila.
+
+- **El criterio se cumple con ETS y ARIMA: H1 se confirma fuera de M4.**
+- **El efecto es menor que en M4**: ETS mejora 14% sobre la serie original
+  (0,884 a 0,758), contra ~39% en M4 Hourly. Con AR-OLS la transformación
+  empeora (0,733 a 0,799).
+- **Solo las series de demanda** (sin las 3 de temperatura): ETS mejora 24%
+  (0,832 a 0,633), pero ahí las sub-series sin comprimir rinden igual que
+  la SVD (0,628 frente a 0,633). En demanda real, lo que aporta es la
+  representación por ciclos, no la compresión.
+- **El control funcionó como se esperaba**: en temperatura, la serie
+  original gana con casi todos los modelos. La transformación ayuda donde
+  hay un ciclo de actividad estable (personas, llamadas, ventas), no en
+  una variable física que deriva con el clima.
+- **Hallazgo exploratorio, no pre-registrado:** en las series de demanda la
+  **SVD robusta es la mejor versión** de ETS, Theta y ARIMA (0,613, 0,590 y
+  0,560), justo al revés que en M4, donde empeoraba. Las series reales
+  tienen feriados, eventos y días atípicos que M4 casi no tiene, y la
+  robustez existe para eso. Hay que confirmarlo con su propio pre-registro.
 
 ## Etapa 2: diagnóstico SVD (pendiente de diseño)
 
