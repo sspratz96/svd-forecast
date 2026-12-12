@@ -235,6 +235,42 @@ def auto2021():
         print(f"- respaldo Naive2: {100 * fb:.1f}% · w elegido: {ws} · k: {kk} · orden: {oo}")
 
 
+def rule():
+    """Regla 'método 2021 fijo o Naive2': desarrollo (semilla 2026) y validación (semilla 2027)."""
+    print("# Validación de la regla (generado por benchmarks/summarize.py rule)\n")
+
+    def owa_table(d):
+        g = d.groupby("method")[["smape", "mase"]].mean()
+        g["owa"] = 0.5 * (g.smape / g.loc["Naive2", "smape"] + g.mase / g.loc["Naive2", "mase"])
+        return g
+
+    dev = pd.concat([pd.read_csv(RES / "m4_monthly_metrics.csv"),
+                     pd.read_csv(RES / "achate_m4_monthly_metrics.csv").query("method == 'SSA-2021'"),
+                     pd.read_csv(RES / "rule_insample_m4_monthly_metrics.csv")])
+    val = pd.read_csv(RES / "rule_validation_m4_monthly_metrics.csv")
+    keep = ["Naive2", "ETS", "Theta", "ARIMA", "Comb(ETS,Theta)", "SSA-2021", "SSA-2021-regla"]
+    for lab, d in [("Desarrollo: muestra semilla 2026", dev), ("Validación: muestra nueva semilla 2027", val)]:
+        g = owa_table(d)
+        g = g.loc[[m for m in keep if m in g.index]].sort_values("owa")
+        g.index.name = "método"
+        print(f"## {lab} ({d.series.nunique()} series)\n")
+        print(md(g))
+        r = d[d.method == "SSA-2021-regla"]
+        short = set(r[r.params.str.contains("fallback", na=False)].series)
+        print(f"\n- series sin ciclos suficientes (regla usa Naive2): {len(short)} ({100 * len(short) / r.series.nunique():.1f}%)")
+        for glab, mask in [("con ciclos suficientes", ~d.series.isin(short)), ("sin ciclos suficientes", d.series.isin(short))]:
+            sub = owa_table(d[mask])
+            vals = ", ".join(f"{m} {sub.loc[m, 'owa']:.3f}" for m in ["SSA-2021", "SSA-2021-regla", "Theta"] if m in sub.index)
+            print(f"- OWA en series {glab}: {vals}")
+        tt = d.pivot_table(index="series", columns="method", values="mase")
+        print(f"- SSA-2021-regla gana a Theta en {100 * (tt['SSA-2021-regla'] < tt['Theta']).mean():.1f}% de las series\n")
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "rule":
+    rule()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "auto2021":
     auto2021()
     sys.exit(0)

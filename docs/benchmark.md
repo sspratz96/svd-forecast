@@ -286,6 +286,9 @@ cuando no. Validarla exige una muestra M4 nueva, no usada aquí.
 
 ### 5.1 Validación de la regla en series no vistas
 
+*(El pre-registro se versionó en el commit `ab8fe69` antes de correr la
+validación; el resultado se agregó después, debajo.)*
+
 **Pre-registro** (escrito y versionado antes de correr):
 
 - *Regla*: método 2021 fijo (w = periodo, k = 3, SARIMA (1,1,1)) si,
@@ -301,7 +304,44 @@ cuando no. Validarla exige una muestra M4 nueva, no usada aquí.
   sin regla en la muestra nueva, y (2) en las series sin ciclos
   suficientes el método fijo vuelve a quedar peor que Naive2.
 
-<!-- RESULTADO_REGLA -->
+**Resultado** ([`summary_rule.md`](../benchmarks/results/summary_rule.md);
+la muestra resultó de 599 series por el redondeo por dominio, sin
+ninguna repetida):
+
+| OWA | Desarrollo (semilla 2026) | Validación (semilla 2027) |
+|---|---|---|
+| ARIMA | **0,868** | **0,892** |
+| Comb(ETS,Theta) | 0,880 | 0,903 |
+| Theta | 0,890 | 0,912 |
+| ETS | 0,912 | 0,932 |
+| Naive2 | 1,000 | 1,000 |
+| SSA-2021 con regla | 1,016 | 1,034 |
+| SSA-2021 fijo, sin regla | 0,991 | 2,323 |
+
+- **Criterio (1), cumplido**: en la muestra nueva la regla obtiene 1,034
+  contra 2,323 del método fijo sin regla.
+- **Criterio (2), cumplido**: en las 187 series sin ciclos suficientes
+  (31%), el método fijo obtiene OWA 10,433 contra 1,000 de Naive2. Sin
+  ciclos suficientes, el método puede explotar.
+- **Matiz 1: en la muestra de desarrollo la regla era peor** (1,016 contra
+  0,991), algo que no se calculó antes de pre-registrar. La hipótesis
+  salió del desglose por grupos, y el OWA agregado no se comporta como el
+  promedio de los grupos (es un cociente de promedios). La validación la
+  confirmó por una razón más fuerte que la prevista: en la muestra nueva
+  el método fijo produjo pronósticos explosivos (MASE medio 3,728), y la
+  regla, que además incluye la salvaguarda de plausibilidad, los evita.
+- **Matiz 2: el buen sMAPE mensual del método fijo no se repitió** (11,844
+  en desarrollo, 14,987 en validación). Era una particularidad de la
+  primera muestra.
+- **Matiz 3: ni con la regla el método compite en datos mensuales**: queda
+  peor que Naive2 y lejos de ARIMA, Theta y ETS (0,89 a 0,93) en ambas
+  muestras.
+
+Conclusión: la regla es necesaria como protección (sin ella el método
+puede fallar de forma catastrófica en series cortas), pero no convierte
+al método en una opción competitiva para datos mensuales. En esa
+frecuencia, la recomendación sigue siendo ARIMA, Theta o ETS+Theta.
+
 
 ## 6. Recomendación
 

@@ -38,8 +38,9 @@ benchmark público (`benchmark.md`).
       en series cortas. La configuración fija queda como default.
 - [x] Promediar las 3 mejores configuraciones de `SSA-2021`: no cambia el
       cuadro (Hourly 0,496; peor en Weekly y el curado).
-- [ ] Validar en una muestra M4 Monthly nueva (otra semilla, sin las 599
-      ya usadas) la regla: método 2021 fijo con ≥ 8 ciclos, Naive2 con menos.
+- [x] Validar en una muestra M4 Monthly nueva la regla 'método 2021 fijo
+      con ≥ 8 ciclos, Naive2 con menos': cumple el criterio pre-registrado
+      (1,034 vs 2,323), pero sigue sin competir en datos mensuales.
 
 ## P2 — Extensión natural del enfoque
 - [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail
