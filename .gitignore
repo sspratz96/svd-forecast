@@ -17,3 +17,4 @@ data/
 # Licencias y credenciales
 *.lic
 .env
+!benchmarks/results/*.csv

@@ -42,6 +42,14 @@ demasiado poco. Además pierde la estructura de Hankel del SSA estándar.
 que usa `N − L + 1` columnas. El método original se conserva corregido
 para comparación.
 
+**Actualización (diciembre 2026)**: este embedding no solapado es la
+*matriz de Page*, que Agarwal, Alomar & Shah (MIT) usan deliberadamente
+en su mSSA. El problema de 2021 no era el embedding en sí, sino usarlo
+con una sola serie y con SARIMA por componente. Se agregaron
+`page_forecast` (regresión de rango k) y `mssa_forecast` (varias series
+apiladas). Ver `investigacion_series.md` §2 y la ablación en
+`benchmark.md`.
+
 ### 5. Denoising DWT = pasa-bajos duro
 Silenciar todos los coeficientes de detalle no es denoising sino filtrado
 pasa-bajos. **Mitigación**: `dwt_denoise` usa umbral universal
