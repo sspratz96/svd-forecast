@@ -10,6 +10,14 @@ público contra el estado del arte.
 
 ## Resultado en una línea
 
+> **Actualización (análisis de complejidad):** una regresión lineal común
+> sobre el pasado reciente (AR-OLS), con la misma elección automática de
+> ventana, rinde igual o mejor que todas las variantes SVD: OWA 0,493 en
+> Hourly y 0,746 en Weekly, el mejor del benchmark. La SVD vale para
+> analizar series y para pronosticar muchas juntas; para pronosticar una,
+> no se paga. Ver [`docs/complejidad.md`](docs/complejidad.md).
+
+
 **En series largas y muy estacionales (M4 Hourly), la variante de
 regresión sobre Hankel obtiene OWA 0,491: mejor que ARIMA (0,577) y que
 la naive estacional (0,628), cerca del segundo lugar de M4 (0,484) y
@@ -50,6 +58,8 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── summarize.py        # tablas markdown desde los CSV
 │   ├── run_achate.py       # experimento del achate (mismos cortes)
 │   ├── run_ssa2021_auto.py # método 2021 con selección automática
+│   ├── run_rule_validation.py  # validación pre-registrada fuera de muestra
+│   ├── run_complexity.py   # control de parsimonia AR-OLS
 │   ├── achate_oracle.py    # pruebas de oráculo de la idea
 │   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
@@ -60,6 +70,7 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)
     ├── benchmark.md                # Protocolo y resultados
     ├── idea_achate.md              # La idea de 2021, desarrollada y evaluada
+    ├── complejidad.md              # Costo, interpretabilidad y parsimonia
     ├── metodologia.md              # El método explicado
     ├── hallazgos_revision_2026.md  # Errores encontrados al retomar
     ├── roadmap.md                  # Trabajo pendiente

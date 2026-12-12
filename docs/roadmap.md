@@ -42,6 +42,12 @@ benchmark público (`benchmark.md`).
       con ≥ 8 ciclos, Naive2 con menos': cumple el criterio pre-registrado
       (1,034 vs 2,323), pero sigue sin competir en datos mensuales.
 
+- [x] Análisis de complejidad (`complejidad.md`): AR-OLS iguala o supera a
+      las variantes SVD; la restricción de rango no aporta al pronóstico.
+- [ ] AR-OLS con ventana fija (sin validación) para medir cuánto aporta la
+      selección automática.
+- [ ] Confirmar el resultado de AR-OLS en Weekly (0,746) en otra muestra.
+
 ## P2 — Extensión natural del enfoque
 - [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail
       gana al SSA univariado en 81% de las series, pero no a ETS.

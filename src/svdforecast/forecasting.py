@@ -714,3 +714,27 @@ def segment_svd_rule_forecast(
             pass
     f = naive2(y, h, m)
     return (f, {"fallback": "naive2"}) if return_params else f
+
+
+def ar_ols_auto_forecast(series, h, m=1, transform="auto", max_L=1200, return_params=False):
+    """Autorregresión lineal por mínimos cuadrados, sin truncar la SVD.
+
+    Es ``Hankel-Reg`` con k = rango completo: misma ventana candidata, misma
+    transformación y misma validación, pero sin la restricción de rango
+    bajo. Sirve de control de parsimonia: mide cuánto aporta la SVD por
+    sobre una regresión lineal común de los últimos L-1 valores. Cuando
+    hay más rezagos que observaciones usa la solución de norma mínima.
+    """
+    y = np.asarray(series, dtype=float)
+    transforms = (["none", "log"] if np.all(y > 0) else ["none"]) if transform == "auto" else [transform]
+
+    def path(z, L, hh):
+        X = _embed_columns(z, L, "hankel")
+        kfull = min(L - 1, X.shape[1])
+        b = _regression_path(X, [kfull])[kfull]
+        return {kfull: _apply_lrr(b, z, hh)}
+
+    L_grid = _page_L_grid(len(y) - min(h, len(y) // 4), m, "hankel", max_L)
+    ranked = _auto_select(y, h, path, L_grid, transforms)
+    return _refit(y, h, m, ranked, lambda z, L, k: path(z, L, h).get(min(L - 1, len(z) - L + 1)),
+                  return_params)

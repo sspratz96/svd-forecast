@@ -345,6 +345,13 @@ frecuencia, la recomendación sigue siendo ARIMA, Theta o ETS+Theta.
 
 ## 6. Recomendación
 
+> **Actualizada por el análisis de complejidad**
+> ([`complejidad.md`](complejidad.md)): una autorregresión lineal común
+> (AR-OLS), con la misma elección de ventana, iguala o supera a todas las
+> variantes SVD, así que es la versión recomendada para pronosticar series
+> horarias o semanales. El texto de abajo es la recomendación anterior a
+> ese control.
+
 **Usar `page_auto_forecast(..., embedding="hankel")` o el método 2021
 (`segment_svd_forecast_h`, configuración fija) como pronosticador
 principal solo en series diarias u horarias con estacionalidad fuerte y

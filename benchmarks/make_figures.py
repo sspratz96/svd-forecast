@@ -46,7 +46,7 @@ DIV = LinearSegmentedColormap.from_list(
 METHOD_COLOR = {
     "SSA": BLUE, "ETS": ORANGE, "Theta": AQUA, "SNaive": MUTED, "Naive2": MUTED,
     "Hankel-Reg": VIOLET, "Page-SVD": MAGENTA, "SSA-2021": YELLOW, "ARIMA": GREEN,
-    "Comb(ETS,Theta,SSA)": RED, "mSSA-Page": MAGENTA, "mSSA-Hankel": VIOLET,
+    "Comb(ETS,Theta,SSA)": RED, "AR-OLS": GREEN, "SSA-2021-auto": YELLOW, "mSSA-Page": MAGENTA, "mSSA-Hankel": VIOLET,
 }
 
 plt.rcParams.update({
@@ -612,6 +612,112 @@ def anim_achate(series="a10", w=12, t0=5):
 
 
 ALL["achate"] = anim_achate
+
+
+# ================================================================ complejidad
+
+def _cost_table(suite):
+    """OWA y segundos por serie (mediana) de cada método en una suite M4."""
+    parts = [pd.read_csv(RES / f"{suite}_metrics.csv")]
+    for pre in ("achate", "auto2021", "complexity"):
+        f = RES / f"{pre}_{suite}_metrics.csv"
+        if f.exists():
+            d = pd.read_csv(f)
+            parts.append(d[~d.method.isin(parts[0].method.unique())])
+    d = pd.concat(parts)
+    g = d.groupby("method")[["smape", "mase"]].mean()
+    g["owa"] = 0.5 * (g.smape / g.loc["Naive2", "smape"] + g.mase / g.loc["Naive2", "mase"])
+    sec = d.groupby(["method", "series"]).seconds.sum().groupby("method").median()
+    comb = {"Comb(ETS,Theta)": ["ETS", "Theta"], "Comb(ETS,Theta,SSA)": ["ETS", "Theta", "SSA"],
+            "Comb(ETS,Theta,SSA-2021-auto)": ["ETS", "Theta", "SSA-2021-auto"],
+            "Comb(ETS,Theta,SSA-2021-auto-top3)": ["ETS", "Theta", "SSA-2021-auto"]}
+    per = d.groupby(["method", "series"]).seconds.sum().unstack(0)
+    for c, parts_ in comb.items():
+        if c in g.index and all(p_ in per for p_ in parts_):
+            sec[c] = per[parts_].sum(axis=1).median()
+    g["seg_mediana"] = sec
+    return g
+
+
+def fig_cost_accuracy():
+    """Frontera costo-precisión: ¿cuánto cuesta cada punto de OWA?"""
+    suites = [("m4_hourly", "M4 Hourly"), ("m4_monthly", "M4 Monthly")]
+    show = ["SNaive", "Naive2", "ETS", "Theta", "ARIMA", "Comb(ETS,Theta)", "SSA", "Hankel-Reg",
+            "Page-SVD", "AR-OLS", "SSA-2021", "SSA-2021-auto", "Comb(ETS,Theta,SSA)"]
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+    for ax, (s_, title) in zip(axes, suites):
+        g = _cost_table(s_)
+        g = g.loc[[m for m in show if m in g.index]].dropna(subset=["seg_mediana"])
+        x = np.maximum(g.seg_mediana, 1e-4)
+        ours = {"SSA", "Hankel-Reg", "Page-SVD", "SSA-2021", "SSA-2021-auto", "Comb(ETS,Theta,SSA)", "AR-OLS"}
+        for mth in g.index:
+            ax.scatter(x[mth], g.owa[mth], s=46, color=METHOD_COLOR.get(mth, INK2) if mth in ours else MUTED,
+                       zorder=3, edgecolor="white", lw=1.5)
+            off = {"AR-OLS": (-46, -13), "Hankel-Reg": (8, -12), "SSA-2021-auto": (8, 5), "SSA-2021": (-20, 8),
+                   "Comb(ETS,Theta)": (8, -10)}.get(mth, (6, 3))
+            ax.annotate(mth, (x[mth], g.owa[mth]), xytext=off, textcoords="offset points", fontsize=8, color=INK)
+        # frontera de Pareto (menos tiempo y menos OWA)
+        order = np.argsort(x.values)
+        best, fx, fy = np.inf, [], []
+        for i in order:
+            if g.owa.iloc[i] < best:
+                best = g.owa.iloc[i]
+                fx.append(x.iloc[i])
+                fy.append(best)
+        ax.step(fx, fy, where="post", color=INK, lw=0.9, zorder=2)
+        ax.set_xscale("log")
+        ax.set_xlabel("segundos por serie (mediana, escala log; 0 se dibuja en 10⁻⁴)")
+        ax.set_ylabel("OWA (menor = mejor)")
+        ax.set_title(f"{title}: costo vs precisión (línea = frontera de Pareto)")
+    METHOD_COLOR.setdefault("AR-OLS", GREEN)
+    fig.tight_layout()
+    _save(fig, "complexity_cost_accuracy.png")
+
+
+def fig_coefficients(series_id="H4"):
+    """La 'regresión' que aprende cada método: coeficientes por rezago."""
+    from svdforecast.forecasting import (_embed_columns, _lrr_coefficients, _regression_path,
+                                         _top_svd, page_auto_forecast, ssa_auto_forecast)
+    from svdforecast.forecasting import ar_ols_auto_forecast
+
+    x = {s_["id"]: s_ for s_ in D.load_m4("Hourly")}[series_id]
+    y = x["train"]
+    _, pr = page_auto_forecast(y, 48, 24, embedding="hankel", return_params=True)
+    _, ps = ssa_auto_forecast(y, 48, 24, return_params=True)
+    _, po = ar_ols_auto_forecast(y, 48, 24, return_params=True)
+
+    def zt(p):
+        return np.log(y) if p["transform"] == "log" else y
+
+    def beta_reg(p):
+        X = _embed_columns(zt(p), p["L"], "hankel")
+        return _regression_path(X, [p["k"]])[p["k"]]
+
+    def beta_ssa(p):
+        u, _, _ = _top_svd(hankel_embed(zt(p), p["L"]), p["k"])
+        return _lrr_coefficients(u[:, : p["k"]])
+
+    panels = [(f"Hankel-Reg (L={pr['L']}, k={pr['k']})", beta_reg(pr), VIOLET),
+              (f"SSA recurrente (L={ps['L']}, k={ps['k']})", beta_ssa(ps), BLUE),
+              (f"AR-OLS, sin SVD (L={po['L']})", beta_reg(po), GREEN)]
+    fig, axes = plt.subplots(3, 1, figsize=(11, 7.5), sharex=True)
+    lmax = max(len(b) for _, b, _ in panels)
+    for ax, (title, b, col) in zip(axes, panels):
+        lags = np.arange(1, len(b) + 1)
+        ax.bar(lags, b[::-1], color=col, width=0.8)  # b[-1] pondera el valor más reciente (rezago 1)
+        for d_ in range(24, lmax + 1, 24):
+            ax.axvline(d_, color=AXIS, lw=0.6, zorder=0)
+        ax.axhline(0, color=INK2, lw=0.6)
+        ax.set_title(title, fontsize=10.5)
+        ax.set_ylabel("peso")
+    axes[-1].set_xlabel("rezago (horas hacia atrás); líneas = múltiplos de 24 h")
+    fig.suptitle(f"Los tres pronostican x̂ₜ = Σ βᵢ·xₜ₋ᵢ: una regresión lineal sobre el pasado · serie {series_id}",
+                 x=0.01, ha="left", fontweight="bold", color=INK)
+    fig.tight_layout()
+    _save(fig, "complexity_coefficients.png")
+
+
+ALL.update({"cost_accuracy": fig_cost_accuracy, "coefficients": fig_coefficients})
 
 
 if __name__ == "__main__":

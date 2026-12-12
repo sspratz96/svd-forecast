@@ -266,6 +266,37 @@ def rule():
         print(f"- SSA-2021-regla gana a Theta en {100 * (tt['SSA-2021-regla'] < tt['Theta']).mean():.1f}% de las series\n")
 
 
+def complexity():
+    """Costo (segundos por serie) y precisión (OWA) por método, más el control AR-OLS."""
+    from make_figures import _cost_table
+
+    print("# Complejidad (generado por benchmarks/summarize.py complexity)\n")
+    keep = ["SNaive", "Naive2", "Theta", "ETS", "ARIMA", "Comb(ETS,Theta)", "AR-OLS", "Hankel-Reg", "SSA",
+            "Page-SVD", "SSA-2021", "SSA-2021-auto", "Comb(ETS,Theta,SSA)"]
+    for s_, title in M4_SUITES:
+        g = _cost_table(s_)
+        g = g.loc[[m for m in keep if m in g.index], ["owa", "seg_mediana"]].sort_values("owa")
+        g.index.name = "método"
+        print(f"## M4 {title}\n")
+        print(md(g, "{:.4f}"))
+        a = pd.read_csv(RES / f"complexity_{s_}_metrics.csv")
+        t = pd.concat([a, pd.read_csv(RES / f"{s_}_metrics.csv")]).pivot_table(index="series", columns="method", values="mase")
+        for ref in ["Hankel-Reg", "ARIMA", "ETS"]:
+            if ref in t:
+                r = t["AR-OLS"] / t[ref]
+                print(f"- AR-OLS vs {ref}: gana en {100 * (r < 1).mean():.1f}% de las series, razón mediana {r.median():.3f}")
+        print()
+    c = pd.read_csv(RES / "complexity_curated_metrics.csv").groupby("series").mase.mean()
+    t = curated_table()
+    print(f"Banco curado, media geométrica vs Theta: AR-OLS {_geo(c / t['Theta']):.3f}, "
+          f"Hankel-Reg {_geo(t['Hankel-Reg'] / t['Theta']):.3f}, SSA {_geo(t['SSA'] / t['Theta']):.3f}")
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "complexity":
+    complexity()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "rule":
     rule()
     sys.exit(0)
