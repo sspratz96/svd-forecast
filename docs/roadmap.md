@@ -1,38 +1,45 @@
 # Roadmap
 
 Ordenado por prioridad. El criterio: primero demostrar valor sobre datos
-reales, después refinar.
+reales, después refinar. Estado actualizado en diciembre de 2026 tras el
+benchmark público (`benchmark.md`).
 
 ## P0 — Validación sobre datos reales
+- [x] Banco de series públicas por propiedad + M4 + panel retail
+      (`svdforecast.datasets`, `investigacion_series.md`).
+- [x] Backtesting rolling-origin contra naive, naive estacional, Naive2,
+      ETS, Theta, ARIMA y combinaciones (`benchmarks/run_benchmark.py`).
+- [x] Decisión go/no-go sobre datos públicos: **go para series largas y
+      muy estacionales (alta frecuencia) y como miembro de una
+      combinación; no-go como método único en series mensuales cortas.**
 - [ ] Conseguir la serie de demanda real (el `Lol.xlsx` original o una
-      extracción nueva). Definir granularidad (diaria/semanal) y periodo
-      estacional `m`.
-- [ ] Correr `rolling_backtest` con ≥5 folds comparando: naive,
-      seasonal naive, `ssa_forecast`, `segment_svd_forecast` y un
-      AutoARIMA de referencia (p. ej. `statsforecast`).
-- [ ] Decisión go/no-go: si SSA no supera a seasonal naive en MASE,
-      el valor del enfoque está en la descomposición (análisis), no en
-      el pronóstico.
+      extracción nueva) y correr el mismo benchmark. Definir granularidad:
+      los resultados sugieren que **diaria u horaria** favorece al método
+      mucho más que mensual.
 
 ## P1 — Robustez del método
-- [ ] Selección automática de `L` y `k`: grid pequeño validado por
-      backtesting, en lugar de inspección visual de perfiles.
+- [x] Selección automática de `L`, `k` y transformación por validación
+      (`ssa_auto_forecast`, `page_auto_forecast`). La ablación mostró que
+      la regla exacta de selección importa poco (±5%).
 - [ ] Intervalos de pronóstico (bootstrap sobre residuos SSA).
-- [ ] Manejo de calendario: feriados y quiebres (la demanda de retail
-      rara vez es una sinusoide limpia).
+- [ ] Manejo de calendario: feriados y quiebres (`vic_elec` muestra que
+      ningún método univariado los captura).
+- [ ] Probar SSA vectorial (V-forecasting) y la variante de regresión con
+      regularización ridge en vez de truncación dura.
 
 ## P2 — Extensión natural del enfoque
-- [ ] **SVD cross-seccional**: si existen datos tienda × SKU, la
-      factorización de la matriz tiendas×tiempo (o SKU×tiempo) es donde
-      la SVD aporta más que en una serie univariada: pronosticar los
-      factores comunes y reconstruir por tienda. Es la evolución más
-      prometedora del trabajo original.
+- [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail
+      gana al SSA univariado en 81% de las series, pero no a ETS.
+- [ ] Probar mSSA en un panel de **alta frecuencia** (ventas diarias por
+      tienda × SKU, tipo M5), donde se combinan las dos condiciones que
+      favorecen al método.
+- [ ] Combinación ETS + mSSA en el panel de retail.
 - [ ] Comparar contra gradient boosting con features de calendario
       (benchmark fuerte y barato en retail).
 
 ## P3 — Ingeniería
-- [ ] `pyproject.toml` con build completo y publicación interna
-      (`pip install -e .` ya funciona con el layout actual).
-- [ ] CI simple (GitHub Actions: pytest + ruff).
-- [ ] Notebook demo renderizado para documentación (hoy el demo es
-      `examples/demo.py`).
+- [x] `pyproject.toml` con dependencias completas.
+- [x] CI simple (GitHub Actions: pytest).
+- [x] Documentación con figuras y animaciones reproducibles
+      (`benchmarks/make_figures.py`).
+- [ ] Publicar resultados como dashboard interactivo.

@@ -67,6 +67,29 @@ vectores propios líderes inducen una **recurrencia lineal de orden
 de rango `k` se extiende aplicando la recurrencia `h` veces. No requiere
 ajustar ningún modelo adicional y usa `N−L+1` columnas de información.
 
+**Selección automática (`ssa_auto_forecast`)**: prueba ventanas `L`
+múltiplos del periodo cerca de N/4, N/3 y N/2 (recomendaciones de
+Golyandina), rangos `k` de 1 a 80 y la transformación (nivel o log).
+Elige la combinación con menor MAE en las dos últimas ventanas de largo
+`h` del *entrenamiento* (nunca mira el test) y reajusta con la serie
+completa. Una sola SVD por ventana sirve para todos los `k`: la
+reconstrucción de cada componente elemental se calcula como la
+convolución `u_i * v_i` (las sumas por antidiagonal de un producto
+externo), sin materializar la matriz `L × K`.
+
+**Regresión de Page (`page_forecast`)** — Agarwal, Alomar & Shah:
+embedding de Page (`L × N/L`, el de 2021), des-ruido por umbral de
+valores singulares a rango `k` y regresión lineal de la última fila
+sobre las `L−1` anteriores: `β = U_k S_k⁻¹ V_kᵀ y`. El pronóstico es
+`x_{t} = βᵀ (x_{t−L+1}, …, x_{t−1})`, aplicado recursivamente. Con
+`embedding='hankel'` se obtiene la misma regresión sobre Hankel.
+
+**mSSA (`mssa_forecast`)**: se normaliza cada serie, se embeben todas con
+la misma `L`, se apilan las matrices por columnas y se estima **una sola
+β** para todas. La SVD ve todas las series a la vez: los factores
+comunes (estacionalidad compartida, ciclo económico) se estiman con
+mucha más información que en cualquier serie individual.
+
 ## 5. Evaluación
 
 Ningún resultado se reporta sin:
@@ -77,3 +100,10 @@ Ningún resultado se reporta sin:
 3. **MASE** (`mase`): error absoluto escalado por la naive estacional
    in-sample. El método "aporta" solo si su MASE es menor que el de la
    naive estacional en los mismos folds.
+4. **Baselines fuertes**, no solo naive: ETS, Theta y ARIMA automáticos
+   (`statsforecast`) y la combinación ETS+Theta, que es difícil de
+   batir según la evidencia de M4.
+5. En M4, las **métricas oficiales**: `smape`, `mase` y `owa` relativo a
+   `naive2` (reimplementado a partir del código de referencia de M4).
+
+El protocolo completo y los resultados están en `benchmark.md`.

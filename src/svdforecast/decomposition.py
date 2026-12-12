@@ -131,3 +131,29 @@ def component_stability(
                 b = -b
             out[d - 1, j] = np.linalg.norm(a - b) / np.linalg.norm(b)
     return out
+
+
+def w_correlation(series: np.ndarray, L: int, n_components: int = 20):
+    """Matriz de w-correlaciones entre las primeras componentes elementales SSA.
+
+    Diagnóstico estándar de separabilidad (Golyandina et al., 2001):
+    componentes con |rho_w| cercano a 0 están bien separadas; bloques de
+    alta correlación indican pares que forman una misma oscilación (p. ej.
+    seno/coseno de un periodo) y deben agruparse.
+
+    Devuelve ``(W, elem)``: W es ``(n, n)`` y elem ``(n, N)`` contiene las
+    series elementales reconstruidas.
+    """
+    from .embedding import hankel_embed
+    from .forecasting import _elementary_series, _top_svd
+
+    x = np.asarray(series, dtype=float)
+    X = hankel_embed(x, L)
+    K = X.shape[1]
+    u, s, vh = _top_svd(X, n_components)
+    elem = _elementary_series(u, s, vh)
+    t = np.arange(len(x))
+    w = np.minimum.reduce([t + 1, np.full_like(t, L), np.full_like(t, K), len(x) - t])
+    G = (elem * w) @ elem.T
+    d = np.sqrt(np.diag(G))
+    return G / np.outer(d, d), elem

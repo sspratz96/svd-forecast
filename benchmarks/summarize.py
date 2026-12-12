@@ -1,0 +1,129 @@
+"""Tablas en markdown a partir de los CSV de ``benchmarks/results/``.
+
+Todas las cifras de ``docs/benchmark.md`` salen de aquí: si se vuelve a
+correr el benchmark, regenerar con
+
+    python benchmarks/summarize.py > benchmarks/results/summary.md
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "benchmarks" / "results"
+sys.path.insert(0, str(ROOT / "benchmarks"))
+from make_figures import CURATED_ORDER, M4_SUITES, _geo, curated_table, m4_table  # noqa: E402
+
+
+def md(df: pd.DataFrame, fmt="{:.3f}") -> str:
+    cols = [df.index.name or ""] + list(df.columns)
+    out = ["| " + " | ".join(map(str, cols)) + " |", "|" + "---|" * len(cols)]
+    for idx, *row in df.itertuples(index=True, name=None):
+        vals = [str(int(v)) if isinstance(v, (int, np.integer)) else
+                fmt.format(v) if isinstance(v, (float, np.floating)) and np.isfinite(v)
+                else ("—" if isinstance(v, (float, np.floating)) else str(v)) for v in row]
+        out.append("| " + " | ".join([str(idx)] + vals) + " |")
+    return "\n".join(out)
+
+
+def curated():
+    d = pd.read_csv(RES / "curated_metrics.csv")
+    t = curated_table()[CURATED_ORDER]
+    print("## Banco curado: MASE promedio por serie (rolling-origin)\n")
+    print(md(t))
+    rel = t.div(t["Theta"], axis=0)
+    common = rel.dropna()
+    summ = pd.DataFrame({  # noqa: E501
+        "geo_rel_theta_comun": common.apply(_geo),
+        "geo_rel_theta_todas": rel.apply(_geo),
+        "series_disponibles": rel.notna().sum(),
+        "gana_a_theta": (rel < 1).sum(),
+        "seg_por_fold": d.groupby("method").seconds.mean(),
+    }).loc[CURATED_ORDER].sort_values("geo_rel_theta_comun")
+    for c in ("series_disponibles", "gana_a_theta"):
+        summ[c] = summ[c].astype("int64")
+    summ.index.name = "método"
+    print(f"\n### Resumen (subconjunto común = {len(common)} series)\n")
+    print(md(summ))
+    best = t.idxmin(axis=1)
+    print("\n### Mejor método por serie\n")
+    print(md(pd.DataFrame({"mejor": best, "MASE": t.min(axis=1)}), "{:.3f}"))
+
+
+def m4():
+    for s, title in M4_SUITES:
+        if not (RES / f"{s}_metrics.csv").exists():
+            continue
+        g = m4_table(s)
+        g.index.name = "método"
+        print(f"\n## M4 {title}\n")
+        print(md(g))
+        d = pd.read_csv(RES / f"{s}_metrics.csv")
+        t = d.pivot_table(index="series", columns="method", values="mase")
+        for a, b in [("SSA", "Theta"), ("SSA", "ETS"), ("Comb(ETS,Theta,SSA)", "Comb(ETS,Theta)")]:
+            if a in t and b in t:
+                w = (t[a] < t[b]).mean()
+                print(f"\n- {a} gana a {b} en {100 * w:.1f}% de las series")
+        if "SSA" in d.method.values:
+            p = d[d.method == "SSA"].params.dropna()
+            p = p[p != ""].apply(json.loads)
+            print(f"- SSA: transformación log elegida en {100 * np.mean([x.get('transform') == 'log' for x in p]):.0f}% "
+                  f"de las series; k mediano = {np.median([x['k'] for x in p if 'k' in x]):.0f}")
+
+
+def m4_hourly_split(threshold: float = 0.999):
+    """M4 Hourly separado por fuerza estacional: ¿el resultado depende de las series casi deterministas?"""
+    from make_figures import _seasonal_strength
+    from svdforecast import datasets as D
+
+    if not (RES / "m4_hourly_metrics.csv").exists():
+        return
+    H = D.load_m4("Hourly")
+    fs = pd.Series({x["id"]: _seasonal_strength(x["train"], 24) for x in H})
+    d = pd.read_csv(RES / "m4_hourly_metrics.csv")
+    t = d.pivot_table(index="series", columns="method", values="mase")
+    cols = ["SNaive", "ETS", "Theta", "Comb(ETS,Theta)", "Page-SVD", "Hankel-Reg", "SSA", "Comb(ETS,Theta,SSA)"]
+    rows = {}
+    for name, idx in [(f"fuerza > {threshold}", fs[fs > threshold].index), (f"fuerza <= {threshold}", fs[fs <= threshold].index)]:
+        r = t.loc[idx, cols].mean()
+        r["n_series"] = len(idx)
+        rows[name] = r
+    out = pd.DataFrame(rows).T
+    out["n_series"] = out["n_series"].astype("int64")
+    out.index.name = "grupo"
+    print(f"\n### M4 Hourly: MASE medio según fuerza estacional (STL)\n")
+    print(md(out))
+
+
+def retail():
+    if not (RES / "retail_metrics.csv").exists():
+        return
+    d = pd.read_csv(RES / "retail_metrics.csv")
+    t = d.groupby(["series", "method"]).mase.mean().unstack()
+    rel = t.div(t["SNaive"], axis=0)
+    out = pd.DataFrame({
+        "MASE_medio": t.mean(),
+        "geo_rel_snaive": rel.apply(_geo),
+        "gana_a_SSA_univariado_%": 100 * (t.lt(t["SSA"], axis=0)).mean(),
+    }).sort_values("geo_rel_snaive")
+    out.index.name = "método"
+    print(f"\n## Retail Australia ({t.shape[0]} series, 3 folds x 12 meses)\n")
+    print(md(out))
+    p = d[d.method.str.startswith("mSSA")].groupby(["method", "fold"]).params.first()
+    print("\nParámetros mSSA elegidos por fold:\n")
+    for (m, f), v in p.items():
+        print(f"- {m} fold {f}: {v}")
+
+
+if __name__ == "__main__":
+    print("# Resumen de resultados (generado por benchmarks/summarize.py)\n")
+    curated()
+    m4()
+    m4_hourly_split()
+    retail()

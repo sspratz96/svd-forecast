@@ -84,3 +84,89 @@ def test_rolling_backtest_shapes():
     )
     assert len(out["mase_folds"]) == 3
     assert out["mase_mean"] > 0
+
+
+# ---------------------------------------------------------------- v0.2.0
+
+from svdforecast import (  # noqa: E402
+    mssa_forecast,
+    naive2,
+    owa,
+    page_forecast,
+    seasonality_test,
+    smape,
+    ssa_auto_forecast,
+    w_correlation,
+)
+
+
+def test_fast_reconstruction_matches_hankelize():
+    """La reconstrucción por convolución debe igualar a hankelize(X_k)."""
+    from svdforecast import ssa_decompose
+    from svdforecast.embedding import hankel_embed
+    from svdforecast.forecasting import _elementary_series, _top_svd
+
+    s = _signal(400, sigma=2.0)
+    _, _, _, rec = ssa_decompose(s, 80, 4)
+    u, sv, vh = _top_svd(hankel_embed(s, 80), 4)
+    np.testing.assert_allclose(_elementary_series(u, sv, vh).sum(0), rec, atol=1e-9)
+
+
+def test_smape_and_owa():
+    assert smape([100, 100], [100, 100]) == 0.0
+    assert abs(smape([100], [50]) - 100 * 2 * 50 / 150) < 1e-12
+    assert owa(10, 1.0, 10, 1.0) == 1.0
+
+
+def test_naive2_seasonal_and_not():
+    t = np.arange(240)
+    seasonal = 100 + 20 * np.sin(2 * np.pi * t / 12)
+    assert seasonality_test(seasonal, 12)
+    f = naive2(seasonal, 12, 12)
+    # en una serie perfectamente estacional, Naive2 replica el ciclo
+    assert np.max(np.abs(f - seasonal[-12:])) < 1.0
+    rw = 100 + np.cumsum(np.random.default_rng(3).normal(0, 1, 240))
+    if not seasonality_test(rw, 12):
+        np.testing.assert_allclose(naive2(rw, 5, 12), rw[-1])
+
+
+def test_ssa_auto_picks_valid_params_and_beats_snaive():
+    s = _signal(n=900, tau=50, sigma=1.0) + 30
+    train, test = s[:-50], s[-50:]
+    f, p = ssa_auto_forecast(train, 50, m=50, return_params=True)
+    assert p is not None and p["L"] % 50 == 0 and p["L"] <= len(train) // 2
+    assert mase(test, f, train, m=50) < mase(test, seasonal_naive(train, 50, 50), train, m=50)
+
+
+def test_page_forecast_on_sine():
+    s = _signal(n=2000, tau=20, sigma=0.0)
+    f = page_forecast(s[:-20], L=41, k=2, h=20)
+    np.testing.assert_allclose(f, s[-20:], atol=1e-6)  # seno puro: recurrencia exacta
+
+
+def test_mssa_shares_regression_across_series():
+    t = np.arange(600)
+    panel = np.column_stack([
+        a * np.sin(2 * np.pi * t / 12 + ph) + 50 for a, ph in [(5, 0), (3, 1), (8, 2)]
+    ])
+    F = mssa_forecast(panel[:-12], L=25, k=3, h=12)
+    assert F.shape == (12, 3)
+    np.testing.assert_allclose(F, panel[-12:], atol=1e-6)
+
+
+def test_w_correlation_pairs_sine_components():
+    W, elem = w_correlation(_signal(600, tau=50, sigma=0.1), L=200, n_components=4)
+    assert W.shape == (4, 4) and elem.shape == (4, 600)
+    assert abs(W[0, 1]) > 0.5  # seno/coseno del mismo periodo van juntos
+
+
+def test_divergent_forecast_falls_back_to_naive2():
+    from svdforecast.forecasting import _plausible, _refit
+
+    y = 100 + 10 * np.sin(2 * np.pi * np.arange(120) / 12)
+    assert _plausible(y[-12:], y)
+    assert not _plausible(np.full(12, 1e9), y)
+    explode = lambda z, L, k: np.exp(np.arange(12.0)) * 1e6  # noqa: E731
+    f, p = _refit(y, 12, 12, [("none", 24, 2)], explode, return_params=True)
+    assert p == {"fallback": "naive2"}
+    np.testing.assert_allclose(f, naive2(y, 12, 12))
