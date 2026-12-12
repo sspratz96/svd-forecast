@@ -286,7 +286,8 @@ cuando no. Validarla exige una muestra M4 nueva, no usada aquí.
 
 ### 5.1 Validación de la regla en series no vistas
 
-*(El pre-registro se versionó en el commit `ab8fe69` antes de correr la
+*(El pre-registro se versionó en el commit «Pre-registro: regla método 2021
+fijo o Naive2…», anterior al de los resultados, antes de correr la
 validación; el resultado se agregó después, debajo.)*
 
 **Pre-registro** (escrito y versionado antes de correr):
