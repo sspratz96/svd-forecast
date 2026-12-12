@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from run_benchmark import RESULTS, _row, tasks_curated, tasks_m4  # noqa: E402
 from svdforecast import segment_svd_forecast_h  # noqa: E402
-from svdforecast.experimental import achate_forecast  # noqa: E402
+from svdforecast.experimental import achate_forecast, anchored_forecast  # noqa: E402
 
 VARIANTS = {
     "Achate-k1": dict(k=1, align=True),
@@ -51,6 +51,10 @@ def run_one(task):
         t0 = time.perf_counter()
         f, p = achate_forecast(y, w=w, h=h, return_params=True, **kw)
         rows.append(_row(task, name, f, time.perf_counter() - t0, p))
+    for k in (2, 3):  # variante anclada en u1 (reparto beta_j)
+        t0 = time.perf_counter()
+        f, p = anchored_forecast(y, w=w, k=k, h=h, return_params=True)
+        rows.append(_row(task, f"Anclado-k{k}", f, time.perf_counter() - t0, p))
     return rows
 
 

@@ -205,3 +205,24 @@ def test_achate_reproduces_stable_cycle():
         f, p = achate_forecast(y[:-12], w=12, k=k, h=12, align=align, return_params=True)
         assert "fallback" not in p
         assert np.max(np.abs(f - y[-12:]) / y[-12:]) < 0.02
+
+
+def test_anchored_orthogonality_with_u1_holds():
+    """c1·beta_j + a1·a_j ≈ 0: la relación de cada u_j con u1 se cumple."""
+    from svdforecast.experimental import anchored_measure
+
+    t = np.arange(12 * 30)
+    rng = np.random.default_rng(2)
+    y = 100 + 0.2 * t + 10 * np.sin(2 * np.pi * t / 12) + rng.normal(0, 1, len(t))
+    for d in anchored_measure(segment_embed(y, 12), k=3, q=5):
+        assert max(abs(r) for r in d["resid"]) < 1e-2 * max(abs(a) for a in d["a"])
+
+
+def test_anchored_forecast_reasonable_on_seasonal():
+    from svdforecast.experimental import anchored_forecast
+
+    t = np.arange(12 * 40)
+    y = 100 + 10 * np.sin(2 * np.pi * t / 12) + 3 * np.cos(2 * np.pi * t / 6)
+    f, p = anchored_forecast(y[:-12], w=12, k=2, h=12, return_params=True)
+    assert "fallback" not in p
+    assert np.max(np.abs(f - y[-12:]) / y[-12:]) < 0.05

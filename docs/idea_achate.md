@@ -1,12 +1,15 @@
 # La idea del achate (2021 → 2026)
 
-**Conclusión**: la intuición era correcta para el vector dominante
-(k = 1). La identidad que la sostiene se cumple con exactitud numérica y
-el método funciona, aunque pronostica peor que el método 2021 corregido.
-Para k ≥ 2 la idea falla, pero **no por los flips**, sino porque al
-truncar a k componentes la restricción de norma 1 + ortogonalidad deja de
-ser exacta, y el despeje amplifica ese pequeño error. La alineación de
-Procrustes elimina los flips, pero no arregla esto.
+**Conclusión**: la idea es matemáticamente correcta en su forma
+original, anclada en u₁. Para k = 1 la identidad de norma 1 se cumple con
+exactitud numérica. Para k ≥ 2, relacionar cada vector **solo con u₁**
+(achate + "reparto") también se cumple casi exactamente, y en M4 Hourly
+lleva el método de OWA 0,788 a 0,629 (empata con la naive estacional y le
+gana a ETS y a Theta). Exigir ortogonalidad entre todos los pares, en
+cambio, falla por filtración del subespacio, no por los flips. Ninguna
+variante le gana al método 2021 corregido, y la razón es de fondo: el
+reparto contiene la misma información que la historia de pesos que
+`SSA-2021` ya pronostica con SARIMA (sección 5).
 
 El hallazgo más útil del experimento es otro: **el método 2021 corregido
 (`SSA-2021`) obtiene OWA 0,506 en M4 Hourly**, segundo de todo el
@@ -147,16 +150,76 @@ flips por serie en Hourly y 1,29 en Monthly; con Procrustes, cero. Pero
 eliminar los flips no mejoró el resultado de forma consistente: Procrustes
 gana en 40% de las series Hourly, 56% de las Weekly y 29% de las Monthly.
 
-## 5. Qué queda de la idea
+## 5. La versión anclada en u₁ (la idea tal como se pensó)
+
+La idea original no era imponer ortogonalidad entre todos los pares,
+sino **anclar todo en u₁** (el vector estable) y, para cada uⱼ, repartir
+cuánto se achata y cuánto se mezcla con u₁:
+
+```
+u₁ nuevo = [ c₁·u₁ ; a₁ ]                 c₁² + a₁² = 1
+uⱼ nuevo = [ αⱼ·uⱼ + βⱼ·u₁ ; aⱼ ]          αⱼ² + βⱼ² + aⱼ² = 1
+ortogonalidad con u₁:   c₁·βⱼ + a₁·aⱼ = 0   →   aⱼ = −c₁·βⱼ / a₁
+```
+
+Son 3 incógnitas por vector y 2 ecuaciones: hay que pronosticar una sola
+cantidad. Si es el achate αⱼ, la norma entrega |aⱼ| pero **no su signo**.
+Si es el reparto βⱼ, la ortogonalidad con u₁ entrega aⱼ con signo. Se
+implementó esta segunda (`anchored_forecast`), con corrección de flips
+solo por signo para que cada uⱼ siga siendo el mismo vector.
+
+**Oráculo** (`benchmarks/achate_anchored_oracle.py`): el residuo de
+`c₁·βⱼ + a₁·aⱼ` es ≤ 0,0001 en las 5 series probadas, frente a entradas
+nuevas |aⱼ| de 0,12 a 0,43. **La relación con u₁ se cumple casi
+exactamente**: anclarse en u₁ evita la filtración que hizo fallar la
+versión con todos los pares. Con c₁ y βⱼ reales, la reconstrucción queda
+cerca del óptimo en `co2`, `nottem` (k = 2) y `auscafe`, y se degrada en
+`a10` y `airpassengers`, donde los vectores j ≥ 2 también se mezclan
+entre sí.
+
+**Backtest** (mismos cortes; βⱼ y c₁ se pronostican con el promedio de los
+últimos 3 pasos escalados):
+
+| Método | M4 Hourly | M4 Weekly | M4 Monthly | Curado (vs Theta) |
+|---|---|---|---|---|
+| SSA-2021 | **0,506** | **1,215** | **0,991** | **0,966** |
+| Anclado-k3 | 0,629 | 1,506 | 1,226 | 1,215 |
+| Anclado-k2 | 0,656 | 1,502 | 1,237 | 1,218 |
+| Achate-k1 | 0,788 | 1,504 | 1,217 | 1,132 |
+| Achate-k3-Procrustes | 2,423 | 2,553 | 1,931 | 3,022 |
+| *SNaive (referencia)* | *0,628* | — | *1,133* | *1,209* |
+
+(OWA en M4; media geométrica de MASE relativo a Theta en el curado.)
+
+- **En Hourly el anclaje funciona**: `Anclado-k3` mejora a `Achate-k1` en
+  56% de las series, le gana a la naive estacional en 55% y su OWA (0,629)
+  queda empatado con ella y por delante de ETS (0,803) y Theta (1,007).
+- En Weekly y Monthly no mejora a k = 1, y cae a Naive2 en 18% y 27% de
+  las series por falta de ciclos.
+
+**Por qué no supera a `SSA-2021`.** Como `c₁·βⱼ + a₁·aⱼ = 0` se cumple casi
+exactamente, la historia del reparto βⱼ es una transformación de la
+historia de entradas nuevas aⱼ: **es la misma información**. Las entradas
+nuevas, reescaladas por los achates posteriores, son precisamente las
+columnas de U que `SSA-2021` pronostica con SARIMA. La diferencia entre
+ambos no está en la información, sino en el modelo que proyecta: SARIMA
+sobre toda la historia contra un promedio de los últimos 3 pasos.
+
+## 6. Qué queda de la idea
 
 - **Tu método 2021 corregido merece estar en primera línea en datos
   horarios** (OWA 0,506). Lo que lo hace funcionar es pronosticar los pesos
   `U` con un modelo de series de tiempo y no derivarlos de restricciones
   algebraicas.
-- **El achate de k = 1 es correcto y utilizable**, pero como método único
-  rinde menos que `SSA-2021`. No se probó como miembro de una combinación.
-- **La intuición de usar las propiedades ortonormales para ser robusto a
-  los flips era la correcta**, pero aplicada al objeto equivocado. Lo que
+- **El achate de k = 1 es correcto y utilizable**, y **el anclaje en u₁
+  extiende la idea a k ≥ 2 de forma consistente** (la versión con todos
+  los pares no). Como método único rinde menos que `SSA-2021`; no se
+  probó como miembro de una combinación.
+- **El achate y el reparto son una forma distinta de escribir la misma
+  información que `SSA-2021` pronostica.** Si se pronosticaran con un
+  modelo tan bueno como SARIMA, ambos enfoques deberían converger.
+- **Para los flips, la intuición de usar las propiedades ortonormales era
+  correcta**, pero la versión robusta es otra. Lo que
   es invariante a flips y rotaciones es el **subespacio** que generan los
   vectores, no cada vector. La recurrencia de SSA depende solo del
   subespacio: rotar y voltear al azar los 5 vectores cambia sus

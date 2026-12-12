@@ -148,3 +148,104 @@ def achate_forecast(
         f = naive2(y, h, w)
         params["fallback"] = "naive2"
     return (f, params) if return_params else f
+
+
+# ---------------------------------------------------------------------------
+# Variante "anclada en u1" (aclaración de la idea original, diciembre 2026)
+#
+# u1 se pronostica por su achate (c1, a1). Cada u_j (j >= 2) se relaciona SOLO
+# con u1: sus entradas antiguas se achatan (alpha_j) y toman prestado algo de
+# u1 (beta_j, el "reparto"). Ortogonalidad con u1 y norma 1 dan:
+#     c1*beta_j + a1*a_j = 0      ->  a_j = -c1*beta_j/a1   (con signo)
+#     alpha_j^2 + beta_j^2 + a_j^2 = 1
+# Se pronostica beta_j (escalado por t, promedio de los últimos q pasos).
+# ---------------------------------------------------------------------------
+
+
+def _sign_aligned_svds(X: np.ndarray, k: int, q: int):
+    """SVD de los prefijos t = m-q..m, con cada vector volteado para seguir al anterior."""
+    m = len(X)
+    frames = []
+    for t in range(m - q, m + 1):
+        U, M, V = _thin_svd(X[:t], k)
+        if frames:
+            Up = frames[-1][1]
+            s = np.sign(np.sum(U[: t - 1] * Up, axis=0))
+            s[s == 0] = 1.0
+            U, V = U * s, V * s
+        elif U[:, 0].sum() < 0:
+            U[:, 0] *= -1
+            V[:, 0] *= -1
+        frames.append((t, U, M, V))
+    return frames
+
+
+def anchored_measure(X: np.ndarray, k: int, q: int = 3) -> list[dict]:
+    """Mide, paso a paso, c1, a1 y para cada j>=2: alpha_j, beta_j, a_j y el
+    residuo de la relación de ortogonalidad con u1 (lo que se 'filtra')."""
+    frames = _sign_aligned_svds(X, k, q)
+    out = []
+    for (t, U, _, _), (_, U2, _, _) in zip(frames[:-1], frames[1:]):
+        c1, a1 = float(U[:, 0] @ U2[:t, 0]), float(U2[t, 0])
+        d = {"t": t, "c1": c1, "a1": a1, "beta": [], "alpha": [], "a": [], "resid": []}
+        for j in range(1, k):
+            beta = float(U[:, 0] @ U2[:t, j])
+            a = float(U2[t, j])
+            d["beta"].append(beta)
+            d["alpha"].append(float(U[:, j] @ U2[:t, j]))
+            d["a"].append(a)
+            d["resid"].append(c1 * beta + a1 * a)  # 0 si solo interviene u1
+        out.append(d)
+    return out
+
+
+def _anchored_row(X, k, q, oracle=None):
+    frames = _sign_aligned_svds(X, k, q)
+    hist = anchored_measure(X, k, q)
+    m = len(X)
+    _, U, M, V = frames[-1]
+    if oracle is None:
+        c1 = 1.0 - np.mean([d["t"] * (1 - d["c1"]) for d in hist]) / m
+        betas = [np.mean([d["t"] * d["beta"][j] for d in hist]) / m for j in range(k - 1)]
+    else:
+        c1, betas = oracle["c1"], oracle["beta"]
+    if not 0 < c1 < 1:
+        raise ValueError("achate fuera de (0, 1)")
+    a1 = np.sqrt(1 - c1 * c1)
+    G = np.eye(k)
+    G[0, 0] = c1
+    g = np.zeros(k)
+    g[0] = a1
+    for j in range(1, k):
+        a = -c1 * betas[j - 1] / a1
+        rest = 1 - betas[j - 1] ** 2 - a * a
+        if rest <= 0:
+            raise ValueError("norma 1 imposible: el reparto pide más de lo disponible")
+        G[0, j], G[j, j], g[j] = betas[j - 1], np.sqrt(rest), a
+    return V @ (np.linalg.solve(G, M).T @ g)
+
+
+def anchored_forecast(series, w, k=3, h=None, q=3, return_params=False):
+    """Pronóstico por achate anclado en u1 (ver comentario de la sección)."""
+    y = np.asarray(series, dtype=float)
+    h = w if h is None else h
+    out, z = [], y.copy()
+    try:
+        while len(out) < h:
+            X = segment_embed(z, w)
+            if len(X) < q + k + 2:
+                raise ValueError(f"muy pocos ciclos ({len(X)})")
+            x = _anchored_row(X, k, q)
+            out.extend(x)
+            z = np.r_[z, x]
+        f = np.array(out[:h])
+        ok = _plausible(f, y)
+    except (ValueError, np.linalg.LinAlgError):
+        ok = False
+    params = {"w": w, "k": k, "q": q}
+    if not ok:
+        from .evaluation import naive2
+
+        f = naive2(y, h, w)
+        params["fallback"] = "naive2"
+    return (f, params) if return_params else f

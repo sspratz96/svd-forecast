@@ -27,8 +27,9 @@ banco curado, no en las mensuales.**
 | Banco curado (13) | Comb(ETS,Theta,SSA), 0,89× Theta | ARIMA 0,85× | Depende de la propiedad de cada serie |
 
 Detalle, figuras y animaciones en [`docs/benchmark.md`](docs/benchmark.md).
-La idea del "achate" de 2021 (pronosticar con norma 1 y ortogonalidad),
-desarrollada y evaluada, en [`docs/idea_achate.md`](docs/idea_achate.md).
+La idea del "achate" de 2021 (pronosticar con norma 1 y ortogonalidad
+anclada en u₁), desarrollada y evaluada, en
+[`docs/idea_achate.md`](docs/idea_achate.md).
 Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_series.md).
 
 ## Estructura
@@ -47,10 +48,11 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── make_figures.py     # PNG y GIF de docs/img/
 │   ├── summarize.py        # tablas markdown desde los CSV
 │   ├── run_achate.py       # experimento del achate (mismos cortes)
-│   ├── achate_oracle.py    # prueba de oráculo de la idea
+│   ├── achate_oracle.py    # pruebas de oráculo de la idea
+│   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
 ├── examples/demo.py        # Pipeline end-to-end con datos sintéticos
-├── tests/test_basic.py     # Tests de sanidad (18)
+├── tests/test_basic.py     # Tests de sanidad (20)
 ├── notebooks/legacy/       # Notebooks originales 2021 (ver su README)
 └── docs/
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)

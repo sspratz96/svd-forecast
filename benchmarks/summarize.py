@@ -123,7 +123,7 @@ def retail():
 
 
 
-ACHATE = ["SSA-2021", "Achate-k1", "Achate-k3", "Achate-k3-Procrustes"]
+ACHATE = ["SSA-2021", "Achate-k1", "Anclado-k2", "Anclado-k3", "Achate-k3", "Achate-k3-Procrustes"]
 
 
 def achate():
@@ -159,7 +159,8 @@ def achate():
         print(md(gg, "{:.3f}"))
         tt = d.pivot_table(index="series", columns="method", values="mase")
         for x, y in [("Achate-k1", "SSA-2021"), ("Achate-k1", "SNaive"), ("SSA-2021", "SNaive"),
-                     ("Achate-k3-Procrustes", "Achate-k3")]:
+                     ("Achate-k3-Procrustes", "Achate-k3"), ("Anclado-k2", "Achate-k1"),
+                     ("Anclado-k3", "Achate-k1"), ("Anclado-k2", "SSA-2021"), ("Anclado-k2", "SNaive"), ("Anclado-k3", "SNaive")]:
             if x in tt and y in tt:
                 print(f"- {x} gana a {y} en {100 * (tt[x] < tt[y]).mean():.1f}% de las series")
 
