@@ -369,6 +369,37 @@ def transform_confirm():
         print(md(_transform_tab(have["monthly_new"])))
 
 
+def transform_external():
+    """Confirmación externa pre-registrada (series reales de alta frecuencia fuera de M4)."""
+    print("# Confirmación externa (generado por benchmarks/summarize.py transform_external)\n")
+    d = pd.read_csv(RES / "transform_confirm_external_metrics.csv")
+    tab = _transform_tab(d)
+    print(f"## Conjunto completo ({d.groupby(['series', 'fold']).ngroups} pronósticos, {d.series.nunique()} series)\n")
+    print(md(tab))
+    ok = [m for m in ("ETS", "ARIMA", "AR-OLS")
+          if (m == "ARIMA" or tab.loc[m, "svd"] < tab.loc[m, "original"])
+          and tab.loc[m, "svd"] < tab.loc[m, "stl"] and tab.loc[m, "svd"] < tab.loc[m, "subseries"]]
+    print(f"\n**Criterio H1 externo**: {ok or 'ninguno'} -> {'SE CONFIRMA' if len(ok) >= 2 else 'NO SE CONFIRMA'} (se requieren 2)")
+    sec = tab.loc["ETS", "svd"] < tab.loc["ETS", "original"]
+    print(f"**Secundario** ETS|svd < ETS|original: {'sí' if sec else 'no'} ({tab.loc['ETS', 'svd']:.3f} vs {tab.loc['ETS', 'original']:.3f})\n")
+    demand = d[~d.series.str.startswith("weather")]
+    print("## Solo series de demanda (sin el control de temperatura)\n")
+    print(md(_transform_tab(demand)))
+    print("\n## Por serie: mejor versión de cada modelo (OWA dentro de la serie)\n")
+    rows = {}
+    for sname, g in d.groupby("series"):
+        t = _transform_tab(g)
+        rows[sname] = {m: f"{t.loc[m].idxmin()} ({t.loc[m].min():.2f})" for m in t.index if t.loc[m].notna().any()}
+    out = pd.DataFrame(rows).T
+    out.index.name = "serie"
+    print(md(out))
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "transform_external":
+    transform_external()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "transform_confirm":
     transform_confirm()
     sys.exit(0)

@@ -168,6 +168,36 @@ ganancia viene de cambiar a la representación por ciclos (las sub-series
 logran casi lo mismo); comprimir a 3 factores con SVD agrega ~3% en ETS y
 AR-OLS. En datos mensuales, ninguna transformación ayuda.
 
+### Confirmación externa (pre-registro, escrito antes de correrla)
+
+Las 2 series eléctricas de la confirmación anterior no apoyaron H1, y M4
+podría tener rasgos propios. Esta prueba usa solo series reales de alta
+frecuencia de fuera de M4, la mayoría de tipo demanda, ninguna usada
+antes en el proyecto (fuente: Rdatasets):
+
+| Serie | Qué mide | m | h | Orígenes |
+|---|---|---|---|---|
+| `pedestrian` × 4 sensores | Peatones por hora, Melbourne (2015-2016) | 24 | 24 | últimos 14 días |
+| `bank_calls` | Llamadas a un banco, agregadas a bloques de 65 min (13 por día hábil) | 13 | 13 | últimos 14 días hábiles |
+| `pizzaplace` | Pizzas vendidas por día, una pizzería (2015); días sin ventas = 0 | 7 | 7 | últimas 8 semanas |
+| `weather` × 3 aeropuertos | Temperatura horaria, Nueva York (2013); **control, no es demanda** | 24 | 24 | últimos 14 días |
+
+- Entrenamiento: las 1.000 observaciones previas a cada origen (todas las
+  disponibles en `pizzaplace`).
+- Faltantes: la serie se completa a una grilla regular; huecos de hasta 3
+  periodos se rellenan por interpolación lineal. Un origen cuya ventana
+  (entrenamiento + test) tenga huecos mayores se excluye y se informa.
+- Mismas cinco versiones y cuatro modelos que en la etapa 1.
+
+**Criterio** (el mismo de la confirmación anterior): se juntan todos los
+pronósticos (cada serie y origen es una fila) y se calcula un OWA único
+relativo a Naive2. H1 se confirma externamente si `svd` mejora a
+`original` y le gana a `stl` y `subseries` con al menos 2 de ETS, ARIMA
+y AR-OLS (en ARIMA solo se exige ganarle a `stl` y `subseries`, porque su
+versión original no corre con m > 12). Como resultado secundario se
+informa si se mantiene el efecto principal: `ETS|svd` mejor que
+`ETS|original`.
+
 ## Etapa 2: diagnóstico SVD (pendiente de diseño)
 
 Usar la SVD para decidir qué estructura darle al modelo tradicional

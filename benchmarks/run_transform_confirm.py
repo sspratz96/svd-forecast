@@ -61,10 +61,60 @@ def tasks_electricity():
     return out
 
 
+def _regular(ts: "pd.Series", freq: str, max_gap: int = 3) -> "pd.Series":
+    """Grilla regular; interpola huecos de hasta ``max_gap`` periodos (pre-registrado)."""
+    ts = ts.sort_index()
+    ts = ts[~ts.index.duplicated()]
+    full = ts.reindex(pd.date_range(ts.index.min(), ts.index.max(), freq=freq))
+    return full.interpolate(limit=max_gap, limit_area="inside")
+
+
+def tasks_external():
+    """Series reales de alta frecuencia fuera de M4 (pre-registro en docs/transformacion.md)."""
+    out, skipped = [], []
+
+    def add(name, y, m, h, n_orig, train_len=1000):
+        y = np.asarray(y, float)
+        n = len(y)
+        for i in range(n_orig):
+            o = n - h * (n_orig - i)
+            lo = max(0, o - train_len)
+            win = y[lo:o + h]
+            if np.isnan(win).any():
+                skipped.append((name, i))
+                continue
+            t = task("external", name, i, y, o, h, m)
+            t["train"] = t["train"][lo:]
+            out.append(t)
+
+    p = D._rdataset("tsibble", "pedestrian")
+    p["t"] = pd.to_datetime(p["Date_Time"])
+    for sensor, g in p.groupby("Sensor"):
+        add(f"pedestrian:{sensor}", _regular(g.set_index("t")["Count"].astype(float), "h"), 24, 24, 14)
+    b = D._rdataset("fpp3", "bank_calls")
+    b["t"] = pd.to_datetime(b["DateTime"])
+    blocks = []
+    for _, g in b.groupby(b["t"].dt.date):
+        v = g.sort_values("t")["Calls"].to_numpy(float)
+        if len(v) == 169:  # día hábil completo
+            blocks.append(v.reshape(13, 13).sum(axis=1))
+    add("bank_calls", np.concatenate(blocks), 13, 13, 14)
+    z = D._rdataset("gt", "pizzaplace")
+    daily = z.groupby(pd.to_datetime(z["date"])).size()
+    daily = daily.reindex(pd.date_range("2015-01-01", "2015-12-31", freq="D"), fill_value=0)
+    add("pizzaplace", daily.to_numpy(float), 7, 7, 8, train_len=10_000)
+    w = D._rdataset("nycflights13", "weather")
+    w["t"] = pd.to_datetime(w["time_hour"])
+    for origin, g in w.groupby("origin"):
+        add(f"weather:{origin}", _regular(g.set_index("t")["temp"].astype(float), "h"), 24, 24, 14)
+    print(f"external: {len(out)} pronósticos; excluidos por huecos: {skipped or 'ninguno'}", flush=True)
+    return out
+
+
 if __name__ == "__main__":
     name = sys.argv[1]
     tasks = {"monthly_new": tasks_monthly_new, "hourly_prev": tasks_hourly_prev,
-             "electricity": tasks_electricity}[name]()
+             "electricity": tasks_electricity, "external": tasks_external}[name]()
     rows = []
     with Pool(os.cpu_count() or 1) as pool:
         for k, r in enumerate(pool.imap_unordered(run_one, tasks), 1):
