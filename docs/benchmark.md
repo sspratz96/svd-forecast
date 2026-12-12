@@ -284,6 +284,25 @@ una hipótesis, no un resultado**, porque salió de mirar estos mismos
 datos: usar el método 2021 fijo cuando hay al menos 8 ciclos y Naive2
 cuando no. Validarla exige una muestra M4 nueva, no usada aquí.
 
+### 5.1 Validación de la regla en series no vistas
+
+**Pre-registro** (escrito y versionado antes de correr):
+
+- *Regla*: método 2021 fijo (w = periodo, k = 3, SARIMA (1,1,1)) si,
+  reservando dos ventanas de validación de largo `h`, alguna ventana
+  candidata (`h`, `m`, `2m`) deja al menos 8 ciclos; si no, Naive2
+  (`segment_svd_rule_forecast`).
+- *Datos*: muestra nueva de 600 series M4 Monthly, semilla 2027,
+  estratificada por dominio, **excluyendo las 599 usadas hasta ahora**.
+  Split oficial de M4.
+- *Comparación*: método 2021 fijo sin regla, Naive2, ETS, Theta, ARIMA y
+  Comb(ETS,Theta).
+- *Criterio de éxito*: (1) la regla obtiene menor OWA que el método fijo
+  sin regla en la muestra nueva, y (2) en las series sin ciclos
+  suficientes el método fijo vuelve a quedar peor que Naive2.
+
+<!-- RESULTADO_REGLA -->
+
 ## 6. Recomendación
 
 **Usar `page_auto_forecast(..., embedding="hankel")` o el método 2021

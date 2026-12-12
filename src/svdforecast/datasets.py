@@ -214,18 +214,22 @@ M4_FREQ = {
 }
 
 
-def load_m4(freq: str, n: int | None = None, seed: int = 2026) -> list[dict]:
+def load_m4(freq: str, n: int | None = None, seed: int = 2026, exclude=None) -> list[dict]:
     """Series M4 de una frecuencia, con el split oficial train/test.
 
     Si ``n`` se indica, toma una muestra estratificada por dominio
     (Macro, Micro, Finance...) con semilla fija, proporcional al tamaño
-    de cada dominio. Cada elemento: ``{"id", "category", "train", "test", "m", "h"}``.
+    de cada dominio. ``exclude`` quita ids antes de muestrear (para validar
+    en series no vistas). Cada elemento: ``{"id", "category", "train", "test", "m", "h"}``.
     """
     m, h = M4_FREQ[freq]
     tr = pd.read_csv(_fetch(f"{M4_BASE}/Train/{freq}-train.csv", f"m4_{freq}-train.csv"), index_col=0)
     te = pd.read_csv(_fetch(f"{M4_BASE}/Test/{freq}-test.csv", f"m4_{freq}-test.csv"), index_col=0)
     info = pd.read_csv(_fetch(f"{M4_BASE}/M4-info.csv", "m4_M4-info.csv"), index_col=0)
     ids = tr.index.to_numpy()
+    if exclude is not None:
+        ex = set(exclude)
+        ids = np.array([i for i in ids if i not in ex])
     if n is not None and n < len(ids):
         cats = info.loc[ids, "category"]
         rng = np.random.default_rng(seed)

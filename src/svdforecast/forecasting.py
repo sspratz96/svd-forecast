@@ -681,3 +681,36 @@ def segment_svd_auto_forecast(
 
     f = naive2(y, h, m)
     return (f, {"fallback": "naive2"}) if return_params else f
+
+
+def segment_svd_rule_forecast(
+    series: np.ndarray, h: int, m: int = 1, min_rows: int = 8, n_windows: int = 2,
+    return_params: bool = False,
+):
+    """Método 2021 fijo cuando hay ciclos suficientes; Naive2 cuando no.
+
+    "Suficientes" es la misma condición con que ``segment_svd_auto_forecast``
+    decide si cae al respaldo: reservando ``n_windows`` ventanas de
+    validación de largo ``h``, alguna ventana candidata (``h``, ``m``,
+    ``2m``) debe dejar al menos ``min_rows`` ciclos. Con ciclos suficientes
+    usa la configuración de 2021: ``w = m`` (o ``h`` si m = 1), ``k = 3``,
+    SARIMA(1,1,1). Regla pre-registrada en docs/benchmark.md §5.1.
+    """
+    from .evaluation import naive2
+
+    y = np.asarray(series, dtype=float)
+    hv = min(h, max(1, len(y) // 4))
+    n_win = max(1, min(n_windows, len(y) // (4 * hv)))
+    n_val = len(y) - hv * n_win
+    cand = {h} | ({m, 2 * m} if m > 1 else set())
+    ok = any(w >= 2 and n_val // w >= min_rows for w in cand)
+    if ok:
+        w = m if (m > 1 and len(y) // m >= 6) else h
+        try:
+            f = segment_svd_forecast_h(y, w=w, k=3, h=h)
+            if _plausible(f, y):
+                return (f, {"w": w, "k": 3}) if return_params else f
+        except (ValueError, np.linalg.LinAlgError):
+            pass
+    f = naive2(y, h, m)
+    return (f, {"fallback": "naive2"}) if return_params else f
