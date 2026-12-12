@@ -605,26 +605,8 @@ def _segment_paths(z: np.ndarray, w: int, ks: list[int], order, n_ahead: int) ->
 SEGMENT_ORDERS = ((1, 1, 1), (0, 1, 1), (0, 1, 0))
 
 
-def segment_svd_auto_forecast(
-    series: np.ndarray,
-    h: int,
-    m: int = 1,
-    w_grid: list[int] | None = None,
-    k_grid: Iterable[int] = (1, 2, 3, 4, 5),
-    orders=SEGMENT_ORDERS,
-    n_windows: int = 2,
-    min_rows: int = 8,
-    return_params: bool = False,
-):
-    """Método 2021 (Page + SARIMA por componente) con selección automática.
-
-    Elige ``w`` (periodo, 2×periodo u horizonte), ``k`` y el orden SARIMA por
-    MAE en las últimas ``n_windows`` ventanas de largo ``h`` del
-    entrenamiento, y reajusta con la serie completa. Exige al menos
-    ``min_rows`` ciclos para ajustar SARIMA.
-    """
-    y = np.asarray(series, dtype=float)
-    ks = list(k_grid)
+def _segment_auto_ranked(y, h, m, w_grid, ks, orders, n_windows, min_rows):
+    """Configuraciones (w, k, orden) ordenadas por MAE de validación."""
     hv = min(h, max(1, len(y) // 4))
     n_win = max(1, min(n_windows, len(y) // (4 * hv)))
     n_val = len(y) - hv * n_win
@@ -649,15 +631,52 @@ def segment_svd_auto_forecast(
                     if _plausible(f, tr):
                         errs.setdefault((w, k, order), []).append(float(np.mean(np.abs(f - va))))
     full = {p: np.mean(e) for p, e in errs.items() if len(e) == n_win}
-    ranked = sorted(full, key=full.get)
-    for i, (w, k, order) in enumerate(ranked[:5]):
+    return sorted(full, key=full.get)
+
+
+def _segment_refit(y, h, ranked, n_avg, max_tries=6):
+    """Reajusta las mejores configuraciones y promedia hasta ``n_avg`` plausibles."""
+    fs, used = [], []
+    for i, (w, k, order) in enumerate(ranked[:max_tries]):
         try:
             f = _segment_paths(y, w, [k], order, int(np.ceil(h / w)))[k][:h]
         except (ValueError, np.linalg.LinAlgError):
             continue
         if _plausible(f, y):
-            p = {"w": w, "k": k, "order": list(order), "rank": i}
-            return (f, p) if return_params else f
+            fs.append(f)
+            used.append({"w": w, "k": k, "order": list(order), "rank": i})
+            if len(fs) == n_avg:
+                break
+    return fs, used
+
+
+def segment_svd_auto_forecast(
+    series: np.ndarray,
+    h: int,
+    m: int = 1,
+    w_grid: list[int] | None = None,
+    k_grid: Iterable[int] = (1, 2, 3, 4, 5),
+    orders=SEGMENT_ORDERS,
+    n_windows: int = 2,
+    min_rows: int = 8,
+    n_avg: int = 1,
+    return_params: bool = False,
+):
+    """Método 2021 (Page + SARIMA por componente) con selección automática.
+
+    Elige ``w`` (periodo, 2×periodo u horizonte), ``k`` y el orden SARIMA por
+    MAE en las últimas ``n_windows`` ventanas de largo ``h`` del
+    entrenamiento, y reajusta con la serie completa. Exige al menos
+    ``min_rows`` ciclos para ajustar SARIMA. Con ``n_avg > 1`` promedia los
+    pronósticos de las ``n_avg`` mejores configuraciones en vez de elegir una.
+    """
+    y = np.asarray(series, dtype=float)
+    ranked = _segment_auto_ranked(y, h, m, w_grid, list(k_grid), orders, n_windows, min_rows)
+    fs, used = _segment_refit(y, h, ranked, n_avg)
+    if fs:
+        f = np.mean(fs, axis=0)
+        p = used[0] if n_avg == 1 else {"configs": used}
+        return (f, p) if return_params else f
     from .evaluation import naive2
 
     f = naive2(y, h, m)

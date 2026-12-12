@@ -237,7 +237,8 @@ Exige al menos 8 ciclos; con menos, usa Naive2. Cifras de
 | Método | M4 Hourly | M4 Weekly | M4 Monthly | Curado (vs Theta) |
 |---|---|---|---|---|
 | SSA-2021 (fijo: w = periodo, k = 3, (1,1,1)) | 0,506 | 1,215 | **0,991** | **0,966** |
-| SSA-2021-auto | **0,500** | **1,148** | 1,049 | 1,061 |
+| SSA-2021-auto | 0,500 | **1,148** | 1,049 | 1,061 |
+| SSA-2021-auto-top3 (promedio de las 3 mejores) | **0,496** | 1,157 | 1,046 | 1,066 |
 | Comb(ETS,Theta) | 0,840 | 0,928 | 0,880 | 0,919 |
 | Comb(ETS,Theta,SSA-2021-auto) | 0,685 | 0,915 | 0,897 | 0,887 |
 | Comb(ETS,Theta,SSA) | **0,661** | **0,867** | 0,889 | **0,877** |
@@ -250,20 +251,38 @@ Exige al menos 8 ciclos; con menos, usa Naive2. Cifras de
   `w` = 24 en 70% de las series y el orden (1,1,1) en 65%: la
   configuración de 2021 era razonable.
 - **Con series cortas la selección empeora el resultado**: en Monthly
-  (1,049 vs 0,991) y en el banco curado (1,061 vs 0,966). Dos causas: el
-  requisito de 8 ciclos deja 33% de las series Monthly en Naive2, y con
-  pocos ciclos elegir entre 30 configuraciones con dos ventanas de
-  validación sobreajusta. En `lynx`, por ejemplo, la versión fija
-  (0,435×) gana por mucho a la automática (0,967×).
+  (1,049 vs 0,991) y en el banco curado (1,061 vs 0,966). En `lynx`, por
+  ejemplo, la versión fija (0,435×) gana por mucho a la automática
+  (0,967×).
+- **La pérdida viene de la selección, no del respaldo.** Separando las
+  series según si la versión automática tuvo al menos 8 ciclos (OWA
+  dentro de cada grupo):
+
+  | Grupo | Series | Fija | Auto | Auto-top3 |
+  |---|---|---|---|---|
+  | Monthly, ≥ 8 ciclos | 403 | **1,036** | 1,090 | 1,083 |
+  | Monthly, < 8 ciclos (respaldo Naive2) | 196 | 1,634 | **1,000** | **1,000** |
+  | Weekly, ≥ 8 ciclos | 294 | **1,116** | 1,186 | 1,195 |
+  | Weekly, < 8 ciclos (respaldo Naive2) | 65 | 1,678 | **1,000** | **1,000** |
+
+  Donde hay ciclos suficientes, la versión fija le gana a la automática;
+  donde no los hay, el respaldo Naive2 es mucho mejor que forzar el método.
+- **Promediar las 3 mejores configuraciones no cambia el cuadro**: mejora
+  apenas en Hourly (0,496, empata con la mejor configuración sola en 50%
+  de las series) y Monthly, y empeora apenas en Weekly y el curado. El
+  problema no es la varianza de elegir una configuración, sino que con
+  pocos ciclos ninguna de las alternativas supera a la de 2021.
 - **Como miembro de combinación aporta, pero menos que SSA**: mejora a
   ETS+Theta en Hourly (86% de las series), Weekly y el curado, no en
   Monthly; en todas las suites queda algo detrás de la combinación con
   SSA de Hankel.
 
 Conclusión: la configuración fija de 2021 es la mejor opción por defecto;
-la automática solo se justifica con series largas. La alternativa
-natural, no probada, es promediar los pronósticos de las 3 mejores
-configuraciones en lugar de elegir una sola.
+la automática solo se justifica con series largas, y aun ahí la ganancia
+es de 1% a 2%. La tabla por grupos sugiere una regla distinta, que **es
+una hipótesis, no un resultado**, porque salió de mirar estos mismos
+datos: usar el método 2021 fijo cuando hay al menos 8 ciclos y Naive2
+cuando no. Validarla exige una muestra M4 nueva, no usada aquí.
 
 ## 6. Recomendación
 

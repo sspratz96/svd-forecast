@@ -256,3 +256,17 @@ def test_segment_svd_auto_picks_period_window():
     f, p = segment_svd_auto_forecast(y[:-12], 12, m=12, return_params=True)
     assert "fallback" not in p and p["w"] in (12, 24)
     assert mase(y[-12:], f, y[:-12], m=12) < 1.0
+
+
+def test_segment_svd_auto_top3_averages_configs():
+    import warnings
+
+    from svdforecast import segment_svd_auto_forecast
+
+    warnings.filterwarnings("ignore")
+    rng = np.random.default_rng(7)
+    t = np.arange(12 * 25)
+    y = 50 + 10 * np.sin(2 * np.pi * t / 12) + rng.normal(0, 0.5, len(t))
+    f, p = segment_svd_auto_forecast(y[:-12], 12, m=12, n_avg=3, return_params=True)
+    assert len(p["configs"]) == 3
+    assert mase(y[-12:], f, y[:-12], m=12) < 1.0

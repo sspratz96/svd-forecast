@@ -28,7 +28,12 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "benchmarks"))
 
 from run_benchmark import RESULTS, _row, tasks_curated, tasks_m4  # noqa: E402
-from svdforecast import segment_svd_auto_forecast  # noqa: E402
+from svdforecast import naive2  # noqa: E402
+from svdforecast.forecasting import (  # noqa: E402
+    SEGMENT_ORDERS,
+    _segment_auto_ranked,
+    _segment_refit,
+)
 
 _PREDS: dict = {}
 
@@ -44,14 +49,25 @@ def run_one(args):
     task, name = args
     warnings.filterwarnings("ignore")
     y, h, m = task["train"], task["h"], task["m"]
+    # una sola validación; de ella salen la mejor configuración y el promedio de las 3 mejores
     t0 = time.perf_counter()
-    f, p = segment_svd_auto_forecast(y, h, m, return_params=True)
-    rows = [_row(task, "SSA-2021-auto", f, time.perf_counter() - t0, p)]
+    ranked = _segment_auto_ranked(y, h, m, None, [1, 2, 3, 4, 5], SEGMENT_ORDERS, 2, 8)
+    t_val = time.perf_counter() - t0
+    rows = []
     base = _base_preds(name).get((task["series"], task["fold"]), {})
-    if "ETS" in base and "Theta" in base:
-        comb = np.mean([np.asarray(base["ETS"]), np.asarray(base["Theta"]), f], axis=0)
-        if np.all(np.isfinite(comb)):
-            rows.append(_row(task, "Comb(ETS,Theta,SSA-2021-auto)", comb, 0.0, None))
+    for label, n_avg in [("SSA-2021-auto", 1), ("SSA-2021-auto-top3", 3)]:
+        t1 = time.perf_counter()
+        fs, used = _segment_refit(y, h, ranked, n_avg)
+        if fs:
+            f = np.mean(fs, axis=0)
+            p = used[0] if n_avg == 1 else {"configs": used}
+        else:
+            f, p = naive2(y, h, m), {"fallback": "naive2"}
+        rows.append(_row(task, label, f, t_val + time.perf_counter() - t1, p))
+        if "ETS" in base and "Theta" in base:
+            comb = np.mean([np.asarray(base["ETS"]), np.asarray(base["Theta"]), f], axis=0)
+            if np.all(np.isfinite(comb)):
+                rows.append(_row(task, f"Comb(ETS,Theta,{label})", comb, 0.0, None))
     return rows
 
 
