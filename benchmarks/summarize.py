@@ -336,6 +336,44 @@ def transform():
                   f"-> {'SE CUMPLE' if len(ok2) >= 2 else 'NO SE CUMPLE'} (se requieren 2)\n")
 
 
+def _transform_tab(d, models=("ETS", "Theta", "ARIMA", "AR-OLS"),
+                   trs=("original", "stl", "subseries", "svd", "svd_robust")):
+    g = d.groupby("method")[["smape", "mase"]].mean()
+    g["owa"] = 0.5 * (g.smape / g.loc["Naive2", "smape"] + g.mase / g.loc["Naive2", "mase"])
+    tab = pd.DataFrame({tr: [g.owa.get(f"{m}|{tr}", np.nan) for m in models] for tr in trs}, index=list(models))
+    tab.index.name = "modelo (OWA)"
+    return tab
+
+
+def transform_confirm():
+    """Confirmación pre-registrada de H1 (docs/transformacion.md)."""
+    print("# Confirmación de H1 (generado por benchmarks/summarize.py transform_confirm)\n")
+    parts = {k: RES / f"transform_confirm_{k}_metrics.csv" for k in ("hourly_prev", "electricity", "monthly_new")}
+    have = {k: pd.read_csv(f) for k, f in parts.items() if f.exists()}
+    if "hourly_prev" in have and "electricity" in have:
+        pooled = pd.concat([have["hourly_prev"], have["electricity"]])
+        tab = _transform_tab(pooled)
+        n = pooled.groupby(["series", "fold"]).ngroups
+        print(f"## Alta frecuencia, conjunto de confirmación ({n} pronósticos: M4 Hourly en orígenes anteriores + taylor + vic_elec)\n")
+        print(md(tab))
+        ok = [m for m in ("ETS", "ARIMA", "AR-OLS")
+              if (m == "ARIMA" or tab.loc[m, "svd"] < tab.loc[m, "original"])
+              and tab.loc[m, "svd"] < tab.loc[m, "stl"] and tab.loc[m, "svd"] < tab.loc[m, "subseries"]]
+        print(f"\n**Confirmación de H1**: {ok or 'ninguno'} -> {'SE CONFIRMA' if len(ok) >= 2 else 'NO SE CONFIRMA'} (se requieren 2 de ETS, ARIMA, AR-OLS)\n")
+        for k in ("hourly_prev", "electricity"):
+            print(f"### Solo {k}\n")
+            print(md(_transform_tab(have[k])))
+            print()
+    if "monthly_new" in have:
+        print("## M4 Monthly, muestra nueva (semilla 2027; sin criterio)\n")
+        print(md(_transform_tab(have["monthly_new"])))
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "transform_confirm":
+    transform_confirm()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "transform":
     transform()
     sys.exit(0)

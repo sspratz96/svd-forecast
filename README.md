@@ -10,6 +10,13 @@ público contra el estado del arte.
 
 ## Resultado en una línea
 
+> **Vuelco (etapa 1, confirmado en datos no vistos):** usada como
+> *transformación* para modelos tradicionales, la SVD sí aporta en alta
+> frecuencia. Entregarle a ETS los 3 factores de la matriz de ciclos en vez
+> de la serie horaria baja su error en ~39% y le gana a STL. Con
+> `AR-OLS|svd` se obtiene el mejor OWA del proyecto en M4 Hourly (0,483).
+> En datos mensuales no ayuda. Ver [`docs/transformacion.md`](docs/transformacion.md).
+>
 > **Actualización (análisis de complejidad):** una regresión lineal común
 > sobre el pasado reciente (AR-OLS), con la misma elección automática de
 > ventana, rinde igual o mejor que todas las variantes SVD: OWA 0,493 en
@@ -51,7 +58,8 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── forecasting.py      # 2021 corregido, SSA (auto), regresión Page/Hankel, mSSA
 │   ├── evaluation.py       # MASE, sMAPE, OWA, Naive2 (M4), backtesting rolling-origin
 │   ├── datasets.py         # Banco curado, M4 y panel retail (descarga + caché)
-│   └── experimental.py     # Idea del achate (norma 1 + ortogonalidad, Procrustes)
+│   ├── experimental.py     # Idea del achate (norma 1 + ortogonalidad, Procrustes)
+│   └── transforms.py       # SVD/STL/sub-series como transformación para ETS, Theta, ARIMA, AR-OLS
 ├── benchmarks/
 │   ├── run_benchmark.py    # curated | m4 --freq ... | retail
 │   ├── make_figures.py     # PNG y GIF de docs/img/
@@ -60,17 +68,20 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── run_ssa2021_auto.py # método 2021 con selección automática
 │   ├── run_rule_validation.py  # validación pre-registrada fuera de muestra
 │   ├── run_complexity.py   # control de parsimonia AR-OLS
+│   ├── run_transform.py    # etapa 1 del vuelco
+│   ├── run_transform_confirm.py  # confirmación pre-registrada
 │   ├── achate_oracle.py    # pruebas de oráculo de la idea
 │   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
 ├── examples/demo.py        # Pipeline end-to-end con datos sintéticos
-├── tests/test_basic.py     # Tests de sanidad (23)
+├── tests/test_basic.py     # Tests de sanidad (24)
 ├── notebooks/legacy/       # Notebooks originales 2021 (ver su README)
 └── docs/
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)
     ├── benchmark.md                # Protocolo y resultados
     ├── idea_achate.md              # La idea de 2021, desarrollada y evaluada
     ├── complejidad.md              # Costo, interpretabilidad y parsimonia
+    ├── transformacion.md           # La SVD como transformación (vuelco, etapa 1)
     ├── metodologia.md              # El método explicado
     ├── hallazgos_revision_2026.md  # Errores encontrados al retomar
     ├── roadmap.md                  # Trabajo pendiente

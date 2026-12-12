@@ -48,6 +48,15 @@ benchmark público (`benchmark.md`).
       selección automática.
 - [ ] Confirmar el resultado de AR-OLS en Weekly (0,746) en otra muestra.
 
+- [x] Vuelco, etapa 1 (`transformacion.md`): la SVD como transformación
+      mejora a ETS ~39% en alta frecuencia (confirmado en datos no vistos);
+      no ayuda en mensual; la versión robusta no aporta.
+- [ ] Probar la transformación en más series reales de alta frecuencia
+      fuera de M4 (en las 2 eléctricas probadas no ganó).
+- [ ] Etapa 2: diagnóstico SVD para elegir la estructura del modelo
+      (tendencia, estacionalidades) frente a la selección por AIC.
+- [ ] Elegir k por datos (hoy fijo en 3) y combinar SVD con STL.
+
 ## P2 — Extensión natural del enfoque
 - [x] **mSSA cross-seccional** (`mssa_forecast`): en el panel de retail
       gana al SSA univariado en 81% de las series, pero no a ETS.

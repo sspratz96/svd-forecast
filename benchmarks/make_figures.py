@@ -720,6 +720,54 @@ def fig_coefficients(series_id="H4"):
 ALL.update({"cost_accuracy": fig_cost_accuracy, "coefficients": fig_coefficients})
 
 
+# ============================================================ transformación
+
+TR_COLOR = {"original": INK2, "stl": ORANGE, "subseries": AQUA, "svd": BLUE, "svd_robust": VIOLET}
+TR_LABEL = {"original": "serie original", "stl": "STL", "subseries": "sub-series",
+            "svd": "SVD (k = 3)", "svd_robust": "SVD robusta"}
+
+
+def fig_transform():
+    """OWA de cada modelo según lo que recibe: original, STL, sub-series o SVD."""
+    sys.path.insert(0, str(ROOT / "benchmarks"))
+    from summarize import _transform_tab
+
+    panels = [("transform_m4_hourly_metrics.csv", "M4 Hourly (desarrollo)")]
+    hp, el = RES / "transform_confirm_hourly_prev_metrics.csv", RES / "transform_confirm_electricity_metrics.csv"
+    if hp.exists() and el.exists():
+        panels.append(((hp, el), "Alta frecuencia (confirmación)"))
+    panels.append(("transform_m4_monthly_metrics.csv", "M4 Monthly (desarrollo)"))
+    if (RES / "transform_confirm_monthly_new_metrics.csv").exists():
+        panels.append(("transform_confirm_monthly_new_metrics.csv", "M4 Monthly (muestra nueva)"))
+    fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 4.2), sharey=True)
+    axes = np.atleast_1d(axes)
+    models = ["ETS", "Theta", "ARIMA", "AR-OLS"]
+    for ax, (f, title) in zip(axes, panels):
+        d = pd.concat([pd.read_csv(x) for x in f]) if isinstance(f, tuple) else pd.read_csv(RES / f)
+        tab = _transform_tab(d)
+        for i, mdl in enumerate(models):
+            vals = tab.loc[mdl].dropna()
+            ax.plot([vals.min(), vals.max()], [i, i], color=GRID, lw=2.5, zorder=1)
+            for tr, v in vals.items():
+                ax.scatter(v, i, s=70 if tr == "svd" else 44, color=TR_COLOR[tr], zorder=3,
+                           edgecolor="white", lw=1.5, marker="D" if tr == "svd" else "o",
+                           label=TR_LABEL[tr] if i == 0 else None)
+        ax.axvline(1, color=INK2, lw=0.7, ls=(0, (2, 2)))
+        ax.set_yticks(range(len(models)), models)
+        ax.invert_yaxis()
+        ax.set_title(title, fontsize=10.5)
+        ax.set_xlabel("OWA (menor = mejor)")
+        ax.grid(axis="y", visible=False)
+    h_, l_ = axes[0].get_legend_handles_labels()
+    fig.suptitle("¿Qué le conviene ver al modelo tradicional?", x=0.01, ha="left", fontweight="bold", color=INK)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.legend(h_, l_, loc="lower center", ncol=5, frameon=False)
+    _save(fig, "transform_owa.png")
+
+
+ALL["transform"] = fig_transform
+
+
 if __name__ == "__main__":
     names = sys.argv[1:] or list(ALL)
     for n in names:

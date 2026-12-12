@@ -270,3 +270,23 @@ def test_segment_svd_auto_top3_averages_configs():
     f, p = segment_svd_auto_forecast(y[:-12], 12, m=12, n_avg=3, return_params=True)
     assert len(p["configs"]) == 3
     assert mase(y[-12:], f, y[:-12], m=12) < 1.0
+
+
+def test_transforms_recover_periodic_signal_and_flag_short_series():
+    import warnings
+
+    from svdforecast.transforms import robust_low_rank, transformed_forecast
+
+    warnings.filterwarnings("ignore")
+    t = np.arange(24 * 40)
+    y = 100 + 0.01 * t + 10 * np.sin(2 * np.pi * t / 24)
+    for tr in ("stl", "subseries", "svd"):
+        f, p = transformed_forecast(y[:-48], 48, 24, "Theta", tr, return_params=True)
+        assert p["transform"] == tr and np.max(np.abs(f - y[-48:])) < 1.0
+    _, p = transformed_forecast(y[:24 * 5], 24, 24, "Theta", "svd", return_params=True)
+    assert p["transform"] == "original"  # < 8 ciclos: no aplica
+    rng = np.random.default_rng(1)
+    X = segment_embed(y + rng.normal(0, 1, len(y)), 24)
+    Xo = X.copy()
+    Xo[10, 5] += 80
+    assert abs(robust_low_rank(Xo, 3)[10, 5] - X[10, 5]) < 5

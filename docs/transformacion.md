@@ -1,5 +1,13 @@
 # La SVD como transformación de los datos
 
+**Conclusión de la etapa 1.** En datos de alta frecuencia, reorganizar la
+serie en ciclos y entregarle al modelo tradicional sus factores SVD mejora
+mucho a ETS (−38% de error en desarrollo, −39% en la confirmación
+pre-registrada) y algo a AR-OLS (~1% a 2%). La mayor parte de la ganancia
+viene de la representación por ciclos; la compresión SVD agrega ~3% sobre
+las sub-series sin comprimir. En datos mensuales, toda transformación
+empeora, y eso se repitió en una muestra nueva. La SVD robusta no ayudó.
+
 **Vuelco de la investigación (diciembre 2026).** El benchmark mostró que,
 como modelo de pronóstico, el enfoque SVD equivale a una regresión lineal
 sobre el pasado reciente. La pregunta nueva es otra: **¿mejora la SVD a
@@ -47,6 +55,51 @@ rango histórico en más de un rango completo, se usa Naive2.
 - **Si H1 se cumple**, se confirma en la muestra Monthly nueva (semilla
   2027) y en otro conjunto horario antes de darla por establecida.
 
+### Resultados de la etapa 1
+
+Cifras de [`summary_transform.md`](../benchmarks/results/summary_transform.md).
+
+![OWA por modelo y transformación](img/transform_owa.png)
+
+**M4 Hourly (414 series)**
+
+| Modelo (OWA) | Original | STL | Sub-series | **SVD** | SVD robusta |
+|---|---|---|---|---|---|
+| ETS | 0,803 | 0,718 | 0,509 | **0,496** | 0,573 |
+| Theta | 1,008 | 0,712 | **0,543** | 0,561 | 0,616 |
+| ARIMA | — | 0,704 | 0,495 | **0,491** | 0,574 |
+| AR-OLS | 0,493 | 0,702 | 0,521 | **0,483** | 0,586 |
+
+- **H1 se cumple con ETS, ARIMA y AR-OLS.** La transformación SVD mejora a
+  la serie original y le gana a STL y a las sub-series. ETS pasa de 0,803
+  a 0,496 (−38%) y gana a su versión original en 79% de las series; Theta,
+  de 1,008 a 0,561. `AR-OLS|svd` (0,483) es el mejor OWA de todo el
+  proyecto.
+- **La ventaja sobre las sub-series sin comprimir es pequeña** (1% a 3%; la
+  SVD gana en 53% a 71% de las series), y con Theta las sub-series son
+  mejores. Lo que más aporta es cambiar la representación a una fila por
+  ciclo; comprimir a 3 factores agrega un poco más.
+- **Con AR-OLS la mejora del promedio no es de la serie típica:** SVD gana a
+  la original solo en 46% de las series, así que la mejora viene de pocas
+  series con errores grandes.
+- **H2 no se cumple:** la SVD robusta empeora en los 4 modelos. En M4 Hourly
+  casi no hay atípicos, y la limpieza recorta estructura real.
+
+**M4 Monthly (599 series de desarrollo; sin criterio)**
+
+| Modelo (OWA) | Original | STL | Sub-series | SVD | SVD robusta |
+|---|---|---|---|---|---|
+| ETS | **0,912** | 0,951 | 1,063 | 0,998 | 1,018 |
+| Theta | **0,890** | 0,927 | 1,033 | 0,994 | 1,005 |
+| ARIMA | **0,866** | 0,932 | 1,042 | 0,961 | 0,989 |
+| AR-OLS | **0,941** | 0,996 | 1,204 | 1,099 | 1,108 |
+
+En datos mensuales ninguna transformación ayuda: la serie original gana
+con los 4 modelos, y en 28% de las series la transformación ni siquiera
+aplica (menos de 8 ciclos). Con ~18 ciclos por serie, los factores
+mensuales son series de ~18 puntos, demasiado cortas para que el modelo
+aprenda algo que no viera ya en la serie original.
+
 ### Confirmación de H1 (pre-registro, escrito tras ver Hourly y antes de correrla)
 
 H1 se cumplió en M4 Hourly con ETS, ARIMA y AR-OLS. La confirmación usa
@@ -71,6 +124,49 @@ Naive2. H1 se confirma si en ese conjunto `svd` mejora a `original` y le
 gana a `stl` y `subseries` con al menos 2 de los 3 modelos que la
 cumplieron (ETS, ARIMA, AR-OLS). La confirmación 1 (Monthly) se reporta sin criterio,
 porque H1 se formuló para alta frecuencia.
+
+### Resultado de la confirmación
+
+Cifras de [`summary_transform_confirm.md`](../benchmarks/results/summary_transform_confirm.md).
+
+**Alta frecuencia, conjunto de confirmación** (842 pronósticos: M4 Hourly
+en dos orígenes anteriores, `taylor` y `vic_elec`):
+
+| Modelo (OWA) | Original | STL | Sub-series | **SVD** | SVD robusta |
+|---|---|---|---|---|---|
+| ETS | 0,869 | 0,733 | 0,543 | **0,526** | 0,585 |
+| Theta | 0,999 | 0,735 | **0,567** | 0,613 | 0,657 |
+| ARIMA | — | 0,720 | **0,511** | 0,515 | 0,571 |
+| AR-OLS | 0,497 | 0,735 | 0,510 | **0,491** | 0,568 |
+
+- **H1 se confirma con ETS y AR-OLS** (se requerían 2 de 3). Con ARIMA,
+  SVD y sub-series quedan prácticamente empatadas (0,515 contra 0,511).
+- **El efecto grande es en ETS**: −39% de error frente a la serie original
+  en la confirmación (−38% en desarrollo). En AR-OLS la mejora es de ~1%.
+- **Las dos series eléctricas fuera de M4 no la apoyan** (solo 14
+  pronósticos): allí rinden mejor STL con ETS o Theta (0,981 / 0,980) y
+  AR-OLS sobre la serie original (0,557 contra 0,661 con SVD). Con dos
+  series no se puede concluir, pero sí indica que el resultado debe
+  probarse en más series reales fuera de M4 antes de generalizarlo.
+
+**M4 Monthly, muestra nueva** (semilla 2027, 599 series no usadas antes):
+
+| Modelo (OWA) | Original | STL | Sub-series | SVD | SVD robusta |
+|---|---|---|---|---|---|
+| ETS | **0,930** | 0,993 | 1,101 | 1,043 | 1,056 |
+| Theta | **0,912** | 0,940 | 1,068 | 1,035 | 1,034 |
+| ARIMA | **0,892** | 0,961 | 1,101 | 1,039 | 1,044 |
+| AR-OLS | **0,934** | 1,033 | 1,184 | 1,139 | 1,163 |
+
+El patrón mensual se repite: la serie original gana con los 4 modelos y
+toda transformación empeora.
+
+**Lectura de la etapa 1.** En alta frecuencia, entregarle a un modelo
+tradicional la serie reorganizada en ciclos, y en particular sus factores
+SVD, mejora mucho a ETS y Theta, y algo a AR-OLS. La mayor parte de la
+ganancia viene de cambiar a la representación por ciclos (las sub-series
+logran casi lo mismo); comprimir a 3 factores con SVD agrega ~3% en ETS y
+AR-OLS. En datos mensuales, ninguna transformación ayuda.
 
 ## Etapa 2: diagnóstico SVD (pendiente de diseño)
 
