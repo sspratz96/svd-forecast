@@ -30,8 +30,8 @@ benchmark público (`benchmark.md`).
 - [x] Idea del achate (2021) desarrollada y evaluada (`idea_achate.md`):
       funciona para k = 1 y, anclada en u₁, para k ≥ 2 (OWA Hourly 0,629);
       la versión con todos los pares falla por filtración del subespacio.
-- [ ] Pronosticar el reparto βⱼ con SARIMA en vez del promedio de 3 pasos
-      (debería converger a `SSA-2021`; confirmaría la equivalencia).
+- [x] Pronosticar el reparto βⱼ con SARIMA: converge a `SSA-2021`
+      (OWA Hourly 0,520 vs 0,506; razón mediana por serie 1,01).
 - [ ] Probar `SSA-2021` y `Achate-k1` como miembros de una combinación.
 - [ ] Selección automática de `w`, `k` y orden SARIMA para `SSA-2021`
       (hoy fijos), dado su buen resultado en M4 Hourly.

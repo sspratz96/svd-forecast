@@ -6,10 +6,12 @@ exactitud numérica. Para k ≥ 2, relacionar cada vector **solo con u₁**
 (achate + "reparto") también se cumple casi exactamente, y en M4 Hourly
 lleva el método de OWA 0,788 a 0,629 (empata con la naive estacional y le
 gana a ETS y a Theta). Exigir ortogonalidad entre todos los pares, en
-cambio, falla por filtración del subespacio, no por los flips. Ninguna
-variante le gana al método 2021 corregido, y la razón es de fondo: el
-reparto contiene la misma información que la historia de pesos que
-`SSA-2021` ya pronostica con SARIMA (sección 5).
+cambio, falla por filtración del subespacio, no por los flips. Y cuando el
+achate y el reparto se pronostican con el mismo SARIMA que usa el método
+2021, **ambos convergen**: en M4 Hourly la versión anclada logra OWA 0,520
+contra 0,506 de `SSA-2021`, con la mediana de la razón de error por serie
+en 1,01. La idea de 2021 y el método de 2021 son, en esencia, el mismo
+método visto desde dos ángulos (sección 5.1).
 
 El hallazgo más útil del experimento es otro: **el método 2021 corregido
 (`SSA-2021`) obtiene OWA 0,506 en M4 Hourly**, segundo de todo el
@@ -205,6 +207,46 @@ columnas de U que `SSA-2021` pronostica con SARIMA. La diferencia entre
 ambos no está en la información, sino en el modelo que proyecta: SARIMA
 sobre toda la historia contra un promedio de los últimos 3 pasos.
 
+### 5.1 Prueba de equivalencia: el mismo pronosticador
+
+Si el reparto y las columnas de U son la misma información, pronosticar
+el achate y el reparto con el mismo SARIMA(1,1,1) que usa `SSA-2021`,
+sobre toda su historia, debería dar casi el mismo resultado.
+`Anclado-k3-SARIMA` hace exactamente eso.
+
+| Método | M4 Hourly | M4 Weekly | M4 Monthly | Curado (vs Theta) |
+|---|---|---|---|---|
+| SSA-2021 | **0,506** | 1,215 | **0,991** | **0,966** |
+| Anclado-k3-SARIMA | 0,520 | 1,127 ² | 1,050 ² | 1,020 |
+| Anclado-k3 (promedio de 3 pasos) | 0,629 | 1,506 | 1,226 | 1,215 |
+
+² Incluye series que caen a Naive2 por falta de ciclos (18% en Weekly,
+31% en Monthly); en esas series no compite el método sino Naive2.
+
+Razón de MASE por serie, `Anclado-k3-SARIMA / SSA-2021`, solo en las
+series sin respaldo:
+
+| Suite | Series | Mediana | p10 | p90 |
+|---|---|---|---|---|
+| M4 Hourly | 414 | 1,010 | 0,873 | 1,234 |
+| M4 Weekly | 293 | 1,012 | 0,809 | 1,472 |
+| M4 Monthly | 413 | 1,073 | 0,741 | 1,600 |
+
+**La hipótesis se confirma en lo esencial.** Con el mismo pronosticador,
+la versión anclada pasa de 0,629 a 0,520 en Hourly, a 3% del método 2021,
+y en la serie típica el error es prácticamente el mismo (mediana 1,01). En
+una prueba inicial sobre `co2`, `auscafe` y `taylor`, los pronósticos de
+ambos métodos tuvieron correlación de 0,998 a 1,000.
+
+**No son idénticos, y la diferencia tiene explicación.** El 80% central
+de las series queda entre 0,87× y 1,23× en Hourly y se abre más en
+Monthly. Tres causas: la versión anclada ignora la mezcla entre los
+vectores 2 y 3 (solo se relacionan con u₁); necesita varios ciclos de
+historia para estimar el reparto, mientras `SSA-2021` usa todas las filas
+desde el primer ajuste; y el reparto es una transformación no lineal de
+los pesos (divide por `a₁`), lo que amplifica el ruido cuando hay pocos
+ciclos.
+
 ## 6. Qué queda de la idea
 
 - **Tu método 2021 corregido merece estar en primera línea en datos
@@ -216,8 +258,10 @@ sobre toda la historia contra un promedio de los últimos 3 pasos.
   los pares no). Como método único rinde menos que `SSA-2021`; no se
   probó como miembro de una combinación.
 - **El achate y el reparto son una forma distinta de escribir la misma
-  información que `SSA-2021` pronostica.** Si se pronosticaran con un
-  modelo tan bueno como SARIMA, ambos enfoques deberían converger.
+  información que `SSA-2021` pronostica, y quedó comprobado**: con el
+  mismo SARIMA ambos convergen (OWA Hourly 0,520 vs 0,506). La forma
+  matricial de 2021 es la más directa de las dos: usa más historia y no
+  necesita despejar nada.
 - **Para los flips, la intuición de usar las propiedades ortonormales era
   correcta**, pero la versión robusta es otra. Lo que
   es invariante a flips y rotaciones es el **subespacio** que generan los

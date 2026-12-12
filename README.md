@@ -29,7 +29,8 @@ banco curado, no en las mensuales.**
 Detalle, figuras y animaciones en [`docs/benchmark.md`](docs/benchmark.md).
 La idea del "achate" de 2021 (pronosticar con norma 1 y ortogonalidad
 anclada en u₁), desarrollada y evaluada, en
-[`docs/idea_achate.md`](docs/idea_achate.md).
+[`docs/idea_achate.md`](docs/idea_achate.md): con el mismo pronosticador
+converge al método 2021 (OWA Hourly 0,520 vs 0,506).
 Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_series.md).
 
 ## Estructura
@@ -52,7 +53,7 @@ Por qué estas series, en [`docs/investigacion_series.md`](docs/investigacion_se
 │   ├── achate_anchored_oracle.py
 │   └── results/            # métricas por serie/fold (CSV) y pronósticos (JSON.gz)
 ├── examples/demo.py        # Pipeline end-to-end con datos sintéticos
-├── tests/test_basic.py     # Tests de sanidad (20)
+├── tests/test_basic.py     # Tests de sanidad (21)
 ├── notebooks/legacy/       # Notebooks originales 2021 (ver su README)
 └── docs/
     ├── investigacion_series.md     # Qué series usar y por qué (con literatura)

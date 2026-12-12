@@ -199,12 +199,32 @@ def anchored_measure(X: np.ndarray, k: int, q: int = 3) -> list[dict]:
     return out
 
 
-def _anchored_row(X, k, q, oracle=None):
+def _sarima_next(z: np.ndarray, order=(1, 1, 1)) -> float:
+    """Pronóstico a 1 paso con SARIMA, el mismo modelo que usa SSA-2021 sobre U."""
+    import warnings
+
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        res = SARIMAX(z, order=order, enforce_stationarity=False,
+                      enforce_invertibility=False).fit(disp=False)
+    return float(res.forecast(1)[0])
+
+
+def _anchored_row(X, k, q, oracle=None, model="mean"):
+    m = len(X)
+    if model == "sarima":
+        q = m - max(k + 2, 4)  # toda la historia disponible
     frames = _sign_aligned_svds(X, k, q)
     hist = anchored_measure(X, k, q)
-    m = len(X)
     _, U, M, V = frames[-1]
-    if oracle is None:
+    if oracle is None and model == "sarima":
+        # achate y reparto escalados por t: series aproximadamente estables
+        c1 = 1.0 - _sarima_next(np.array([d["t"] * (1 - d["c1"]) for d in hist])) / m
+        betas = [_sarima_next(np.array([d["t"] * d["beta"][j] for d in hist])) / m
+                 for j in range(k - 1)]
+    elif oracle is None:
         c1 = 1.0 - np.mean([d["t"] * (1 - d["c1"]) for d in hist]) / m
         betas = [np.mean([d["t"] * d["beta"][j] for d in hist]) / m for j in range(k - 1)]
     else:
@@ -225,8 +245,13 @@ def _anchored_row(X, k, q, oracle=None):
     return V @ (np.linalg.solve(G, M).T @ g)
 
 
-def anchored_forecast(series, w, k=3, h=None, q=3, return_params=False):
-    """Pronóstico por achate anclado en u1 (ver comentario de la sección)."""
+def anchored_forecast(series, w, k=3, h=None, q=3, model="mean", return_params=False):
+    """Pronóstico por achate anclado en u1 (ver comentario de la sección).
+
+    ``model='mean'``: achate y reparto = promedio de los últimos ``q`` pasos.
+    ``model='sarima'``: SARIMA(1,1,1) sobre toda su historia, el mismo modelo
+    que SSA-2021 aplica a las columnas de U.
+    """
     y = np.asarray(series, dtype=float)
     h = w if h is None else h
     out, z = [], y.copy()
@@ -235,14 +260,14 @@ def anchored_forecast(series, w, k=3, h=None, q=3, return_params=False):
             X = segment_embed(z, w)
             if len(X) < q + k + 2:
                 raise ValueError(f"muy pocos ciclos ({len(X)})")
-            x = _anchored_row(X, k, q)
+            x = _anchored_row(X, k, q, model=model)
             out.extend(x)
             z = np.r_[z, x]
         f = np.array(out[:h])
         ok = _plausible(f, y)
     except (ValueError, np.linalg.LinAlgError):
         ok = False
-    params = {"w": w, "k": k, "q": q}
+    params = {"w": w, "k": k, "q": q, "model": model}
     if not ok:
         from .evaluation import naive2
 

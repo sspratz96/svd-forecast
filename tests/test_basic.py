@@ -11,6 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from svdforecast import (  # noqa: E402
+    segment_svd_forecast_h,
     dwt_denoise,
     hankel_embed,
     hankelize,
@@ -226,3 +227,18 @@ def test_anchored_forecast_reasonable_on_seasonal():
     f, p = anchored_forecast(y[:-12], w=12, k=2, h=12, return_params=True)
     assert "fallback" not in p
     assert np.max(np.abs(f - y[-12:]) / y[-12:]) < 0.05
+
+
+def test_anchored_sarima_runs_and_tracks_2021_method():
+    import warnings
+
+    from svdforecast.experimental import anchored_forecast
+
+    warnings.filterwarnings("ignore")
+    rng = np.random.default_rng(5)
+    t = np.arange(12 * 30)
+    y = 100 + 0.3 * t + 10 * np.sin(2 * np.pi * t / 12) + rng.normal(0, 1, len(t))
+    f, p = anchored_forecast(y[:-12], w=12, k=3, h=12, model="sarima", return_params=True)
+    g = segment_svd_forecast_h(y[:-12], w=12, k=3, h=12)
+    assert "fallback" not in p
+    assert np.corrcoef(f, g)[0, 1] > 0.95

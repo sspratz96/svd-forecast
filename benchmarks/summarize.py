@@ -123,7 +123,7 @@ def retail():
 
 
 
-ACHATE = ["SSA-2021", "Achate-k1", "Anclado-k2", "Anclado-k3", "Achate-k3", "Achate-k3-Procrustes"]
+ACHATE = ["SSA-2021", "Anclado-k3-SARIMA", "Achate-k1", "Anclado-k2", "Anclado-k3", "Achate-k3", "Achate-k3-Procrustes"]
 
 
 def achate():
@@ -158,9 +158,18 @@ def achate():
         print(f"\n## M4 {title}\n")
         print(md(gg, "{:.3f}"))
         tt = d.pivot_table(index="series", columns="method", values="mase")
+        # equivalencia: ¿la versión anclada con SARIMA pronostica lo mismo que SSA-2021?
+        pf = RES / f"achate_{s}_preds_corr.csv"
+        if "Anclado-k3-SARIMA" in tt and "SSA-2021" in tt:
+            x = ach[ach.method == "Anclado-k3-SARIMA"]
+            ok = x[~x.params.str.contains("fallback", na=False)].series
+            rel = (tt.loc[ok, "Anclado-k3-SARIMA"] / tt.loc[ok, "SSA-2021"])
+            print(f"- Anclado-k3-SARIMA / SSA-2021 (MASE por serie, {len(ok)} series sin respaldo): "
+                  f"mediana {rel.median():.3f}, p10 {rel.quantile(0.1):.3f}, p90 {rel.quantile(0.9):.3f}")
         for x, y in [("Achate-k1", "SSA-2021"), ("Achate-k1", "SNaive"), ("SSA-2021", "SNaive"),
                      ("Achate-k3-Procrustes", "Achate-k3"), ("Anclado-k2", "Achate-k1"),
-                     ("Anclado-k3", "Achate-k1"), ("Anclado-k2", "SSA-2021"), ("Anclado-k2", "SNaive"), ("Anclado-k3", "SNaive")]:
+                     ("Anclado-k3", "Achate-k1"), ("Anclado-k2", "SSA-2021"), ("Anclado-k2", "SNaive"), ("Anclado-k3", "SNaive"), ("Anclado-k3-SARIMA", "Anclado-k3"),
+                     ("Anclado-k3-SARIMA", "SSA-2021")]:
             if x in tt and y in tt:
                 print(f"- {x} gana a {y} en {100 * (tt[x] < tt[y]).mean():.1f}% de las series")
 

@@ -55,6 +55,9 @@ def run_one(task):
         t0 = time.perf_counter()
         f, p = anchored_forecast(y, w=w, k=k, h=h, return_params=True)
         rows.append(_row(task, f"Anclado-k{k}", f, time.perf_counter() - t0, p))
+    t0 = time.perf_counter()  # misma idea, con el pronosticador de SSA-2021
+    f, p = anchored_forecast(y, w=w, k=3, h=h, model="sarima", return_params=True)
+    rows.append(_row(task, "Anclado-k3-SARIMA", f, time.perf_counter() - t0, p))
     return rows
 
 
