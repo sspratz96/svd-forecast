@@ -47,6 +47,31 @@ rango histórico en más de un rango completo, se usa Naive2.
 - **Si H1 se cumple**, se confirma en la muestra Monthly nueva (semilla
   2027) y en otro conjunto horario antes de darla por establecida.
 
+### Confirmación de H1 (pre-registro, escrito tras ver Hourly y antes de correrla)
+
+H1 se cumplió en M4 Hourly con ETS, ARIMA y AR-OLS. La confirmación usa
+datos que no se miraron para formularla:
+
+1. **M4 Monthly, muestra nueva** (semilla 2027, 599 series que excluyen las
+   de desarrollo), mismas cinco versiones y cuatro modelos.
+2. **M4 Hourly en orígenes anteriores**: las mismas 414 series, pero
+   pronosticando las 48 horas *anteriores* al test oficial (se descartan
+   las últimas 48 y 96 horas del entrenamiento: dos orígenes nuevos).
+   Mismas series, otros periodos.
+3. **Demanda eléctrica de alta frecuencia fuera de M4**: `taylor` (media
+   hora, m = 48, h = 48) y `vic_elec` agregada a horas (m = 24, h = 24),
+   con 7 orígenes rolling de un día cada uno. En `taylor` se usan los 7
+   días *anteriores* a los que usó el banco curado; en `vic_elec`, los
+   últimos 7 días, entrenando con las 1.000 horas previas a cada origen
+   (un largo comparable a M4 Hourly).
+
+**Criterio**: se juntan todos los pronósticos de las confirmaciones 2 y 3
+(cada serie y origen es una fila) y se calcula un OWA único relativo a
+Naive2. H1 se confirma si en ese conjunto `svd` mejora a `original` y le
+gana a `stl` y `subseries` con al menos 2 de los 3 modelos que la
+cumplieron (ETS, ARIMA, AR-OLS). La confirmación 1 (Monthly) se reporta sin criterio,
+porque H1 se formuló para alta frecuencia.
+
 ## Etapa 2: diagnóstico SVD (pendiente de diseño)
 
 Usar la SVD para decidir qué estructura darle al modelo tradicional

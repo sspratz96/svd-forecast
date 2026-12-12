@@ -292,6 +292,55 @@ def complexity():
           f"Hankel-Reg {_geo(t['Hankel-Reg'] / t['Theta']):.3f}, SSA {_geo(t['SSA'] / t['Theta']):.3f}")
 
 
+def transform():
+    """Etapa 1 del vuelco: OWA por modelo y transformación, y evaluación de H1/H2."""
+    print("# Etapa 1: la SVD como transformación (generado por benchmarks/summarize.py transform)\n")
+    models = ["ETS", "Theta", "ARIMA", "AR-OLS"]
+    trs = ["original", "stl", "subseries", "svd", "svd_robust"]
+    for s_, title in [("m4_hourly", "M4 Hourly · 414 series"), ("m4_monthly", "M4 Monthly · muestra 599")]:
+        f = RES / f"transform_{s_}_metrics.csv"
+        if not f.exists():
+            continue
+        d = pd.read_csv(f)
+        g = d.groupby("method")[["smape", "mase"]].mean()
+        g["owa"] = 0.5 * (g.smape / g.loc["Naive2", "smape"] + g.mase / g.loc["Naive2", "mase"])
+        tab = pd.DataFrame({tr: [g.owa.get(f"{m}|{tr}", np.nan) for m in models] for tr in trs}, index=models)
+        tab.index.name = "modelo (OWA)"
+        print(f"## {title}\n")
+        print(md(tab))
+        prm = d[d.method.str.contains("[|]svd$")].params.fillna("")
+        na = prm.str.contains('"transform": "original"').mean()
+        fb = d[d.method.str.contains("[|]")].groupby("method").params.apply(
+            lambda p: 100 * p.fillna("").str.contains("fallback").mean())
+        print(f"\n- Series donde la transformación no aplica (< 8 ciclos): {100 * na:.1f}%")
+        print("- Respaldo Naive2 por pronóstico no plausible (%): " + ", ".join(
+            f"{k} {v:.1f}" for k, v in fb.items() if v > 0) or "ninguno")
+        t = d.pivot_table(index="series", columns="method", values="mase")
+        for m in models:
+            parts = []
+            for ref in ["original", "stl", "subseries"]:
+                a_, b_ = f"{m}|svd", f"{m}|{ref}"
+                if a_ in t and b_ in t:
+                    parts.append(f"vs {ref} gana {100 * (t[a_] < t[b_]).mean():.0f}%")
+            print(f"- {m}|svd: " + ", ".join(parts))
+        if s_ == "m4_hourly":
+            ok = []
+            for m in models:
+                beats_orig = (m == "ARIMA") or tab.loc[m, "svd"] < tab.loc[m, "original"]
+                if beats_orig and tab.loc[m, "svd"] < tab.loc[m, "stl"] and tab.loc[m, "svd"] < tab.loc[m, "subseries"]:
+                    ok.append(m)
+            print(f"\n**H1**: modelos donde svd mejora a original y le gana a stl y subseries: {ok or 'ninguno'} "
+                  f"-> {'SE CUMPLE' if len(ok) >= 2 else 'NO SE CUMPLE'} (se requieren 2)")
+            ok2 = [m for m in models if tab.loc[m, "svd_robust"] < tab.loc[m, "svd"]]
+            print(f"**H2**: modelos donde svd_robust mejora a svd: {ok2 or 'ninguno'} "
+                  f"-> {'SE CUMPLE' if len(ok2) >= 2 else 'NO SE CUMPLE'} (se requieren 2)\n")
+
+
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "transform":
+    transform()
+    sys.exit(0)
+
+
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "complexity":
     complexity()
     sys.exit(0)
